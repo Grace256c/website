@@ -1,13 +1,17 @@
 import type { Metadata } from 'next';
+import { createSocialMetadata } from '../../src/socialMetadata';
 import ContactMail from '../../src/ContactMail';
 import LinkList from '../../src/LinkList';
 import PageIntro from '../../src/PageIntro';
 import { FORUM, GITHUB_ISSUES, docs } from '../../src/site';
 
+const description =
+  'Ask questions on the ODE community forum, report bugs on GitHub, or write to us for a general inquiry or a private security report.';
+
 export const metadata: Metadata = {
   title: 'Contact',
-  description:
-    'Ask questions on the ODE community forum, report bugs on GitHub, or write to us for a general inquiry or a private security report.',
+  description,
+  ...createSocialMetadata('Contact · ODE', description),
 };
 
 const channels = [

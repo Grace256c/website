@@ -9,18 +9,11 @@ import { asset } from '../src/asset';
 import BackToTop from '../src/BackToTop';
 import SiteFooter from '../src/SiteFooter';
 import SiteHeader from '../src/SiteHeader';
-import { PUBLIC_SITE_URL } from '../src/site';
+import { createSocialMetadata } from '../src/socialMetadata';
 
 const socialTitle = 'ODE · Open Data Ensemble';
 const socialDescription =
   'Collect observations offline, sync them when a connection returns, and keep the data on infrastructure you control.';
-const socialImage = {
-  // Absolute URL on the public host, so previews work from any page.
-  url: `${PUBLIC_SITE_URL}/brand/og.png`,
-  width: 1200,
-  height: 630,
-  alt: 'Open Data Ensemble — Open-source field data tools. Good data. From the field. Offline.',
-};
 
 export const metadata: Metadata = {
   title: {
@@ -41,18 +34,7 @@ export const metadata: Metadata = {
       sizes: '180x180',
     },
   },
-  openGraph: {
-    title: socialTitle,
-    description: socialDescription,
-    type: 'website',
-    images: [socialImage],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: socialTitle,
-    description: socialDescription,
-    images: [socialImage],
-  },
+  ...createSocialMetadata(socialTitle, socialDescription),
 };
 
 export const viewport: Viewport = {

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { createSocialMetadata } from '../../../src/socialMetadata';
 import Link from 'next/link';
 import EventGallery from '../../../src/EventGallery';
 import EventStamp from '../../../src/EventStamp';
@@ -11,10 +12,13 @@ import {
 } from '../../../src/events';
 import { FORUM } from '../../../src/site';
 
+const description =
+  'On 16 September 2026, ODE and Groundbreaker Talents spent a day at the National ICT Innovation Hub in Kampala learning the ODE tools, building in groups, and sharing the results.';
+
 export const metadata: Metadata = {
   title: 'ODE Community Days, Kampala 2026',
-  description:
-    'On 16 September 2026, ODE and Groundbreaker Talents spent a day at the National ICT Innovation Hub in Kampala learning the ODE tools, building in groups, and sharing the results.',
+  description,
+  ...createSocialMetadata('ODE Community Days, Kampala 2026', description),
 };
 
 const pillars = [

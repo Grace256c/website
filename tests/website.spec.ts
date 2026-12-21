@@ -686,39 +686,73 @@ test('robots and sitemap expose the public site routes', async ({
   expect(urls).toEqual(expectedUrls);
 });
 
-test('social previews share the static branded image', async ({
-  page,
-  request,
-}) => {
-  const imageUrl = 'https://opendataensemble.org/brand/og.png';
+const socialPreviewPages = [
+  {
+    path: '/',
+    title: 'ODE · Open Data Ensemble',
+    description:
+      'Collect observations offline, sync them when a connection returns, and keep the data on infrastructure you control.',
+  },
+  {
+    path: '/about/',
+    title: 'About · ODE',
+    description:
+      'Open Data Ensemble is a collection of open-source and offline-first tools for collecting, syncing and working with field data.',
+  },
+  {
+    path: '/community/',
+    title: 'Community · ODE',
+    description:
+      'Write code, improve the docs, test the apps, or help on the forum.',
+  },
+  {
+    path: '/contact/',
+    title: 'Contact · ODE',
+    description:
+      'Ask questions on the ODE community forum, report bugs on GitHub, or write to us for a general inquiry or a private security report.',
+  },
+  {
+    path: '/community/kampala-2026/',
+    title: 'ODE Community Days, Kampala 2026',
+    description:
+      'On 16 September 2026, ODE and Groundbreaker Talents spent a day at the National ICT Innovation Hub in Kampala learning the ODE tools, building in groups, and sharing the results.',
+  },
+];
 
-  for (const path of ['/', '/about/']) {
-    await page.goto(path);
+for (const preview of socialPreviewPages) {
+  test(`social preview metadata matches ${preview.path}`, async ({ page }) => {
+    await page.goto(preview.path);
+
     const og = (property: string) =>
       page.locator(`meta[property="og:${property}"]`);
     const twitter = (name: string) =>
       page.locator(`meta[name="twitter:${name}"]`);
 
-    await expect(og('image')).toHaveAttribute('content', imageUrl);
-    await expect(og('image:width')).toHaveAttribute('content', '1200');
-    await expect(og('image:height')).toHaveAttribute('content', '630');
-    await expect(og('image:alt')).toHaveAttribute(
-      'content',
-      /Open Data Ensemble/,
-    );
+    const imageUrl = `${PUBLIC_SITE_URL}/brand/og.png`;
+    const imageAlt =
+      'Open Data Ensemble — Open-source field data tools. Good data. From the field. Offline.';
+
+    for (const meta of [og, twitter]) {
+      await expect(meta('title')).toHaveAttribute('content', preview.title);
+      await expect(meta('description')).toHaveAttribute(
+        'content',
+        preview.description,
+      );
+      await expect(meta('image')).toHaveAttribute('content', imageUrl);
+      await expect(meta('image:alt')).toHaveAttribute('content', imageAlt);
+      await expect(meta('image:width')).toHaveAttribute('content', '1200');
+      await expect(meta('image:height')).toHaveAttribute('content', '630');
+    }
+
+    await expect(og('type')).toHaveAttribute('content', 'website');
     await expect(twitter('card')).toHaveAttribute(
       'content',
       'summary_large_image',
     );
-    await expect(twitter('image')).toHaveAttribute('content', imageUrl);
-    for (const field of ['title', 'description', 'image:alt']) {
-      await expect(twitter(field)).toHaveAttribute(
-        'content',
-        (await og(field).getAttribute('content'))!,
-      );
-    }
-  }
+  });
+}
 
+test('social previews share the static branded image', async ({ request }) => {
   const response = await request.get('/brand/og.png');
   expect(response.ok()).toBeTruthy();
   expect(response.headers()['content-type']).toContain('image/png');

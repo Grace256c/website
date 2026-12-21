@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { createSocialMetadata } from '../../src/socialMetadata';
 import { asset } from '../../src/asset';
 import EventFeature from '../../src/EventFeature';
 import {
@@ -20,10 +21,13 @@ import {
   docs,
 } from '../../src/site';
 
+const description =
+  'Write code, improve the docs, test the apps, or help on the forum.';
+
 export const metadata: Metadata = {
   title: 'Community',
-  description:
-    'Write code, improve the docs, test the apps, or help on the forum.',
+  description,
+  ...createSocialMetadata('Community · ODE', description),
 };
 
 const waysToHelp = [

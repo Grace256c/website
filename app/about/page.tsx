@@ -1,13 +1,17 @@
 import type { Metadata } from 'next';
+import { createSocialMetadata } from '../../src/socialMetadata';
 import { Icon } from '../../src/Icons';
 import LinkList from '../../src/LinkList';
 import PageIntro from '../../src/PageIntro';
 import { docs, faqs } from '../../src/site';
 
+const description =
+  'Open Data Ensemble is a collection of open-source and offline-first tools for collecting, syncing and working with field data.';
+
 export const metadata: Metadata = {
   title: 'About',
-  description:
-    'Open Data Ensemble is a collection of open-source and offline-first tools for collecting, syncing and working with field data.',
+  description,
+  ...createSocialMetadata('About · ODE', description),
 };
 
 const tools = [

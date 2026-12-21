@@ -595,6 +595,84 @@ test('community photo wall filters, switches layout, and opens the viewer', asyn
   expect(errors).toEqual([]);
 });
 
+test('community photo wall announces displayed and filtered counts', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/community#photo-wall');
+
+  const wall = page.getByRole('region', { name: /The whole day/ });
+  const prints = wall.locator('.wall-prints > li');
+  const status = wall.locator('[aria-live="polite"]');
+  const filters = wall
+    .getByRole('group', { name: 'Moments of the day' })
+    .getByRole('button');
+
+  const all = filters.first();
+
+  const readCount = async (filter: typeof all) => {
+    const count = Number(await filter.locator('em').textContent());
+    expect(Number.isInteger(count)).toBe(true);
+    expect(count).toBeGreaterThan(0);
+    return count;
+  };
+
+  const expectAnnouncement = async (
+    total: number,
+    displayed: number,
+    context = '',
+    layout = 'scattered',
+  ) => {
+    await expect(prints).toHaveCount(displayed);
+
+    const count =
+      displayed < total ? `${displayed} of ${total}` : `${displayed}`;
+    const noun = total === 1 ? 'photo' : 'photos';
+
+    await expect(status).toHaveText(
+      `Showing ${count} ${noun}${context}, ${layout}.`,
+    );
+  };
+
+  const total = await readCount(all);
+
+  await expect(status).toHaveCount(1);
+  await expectAnnouncement(total, Math.min(total, 12));
+
+  const filterCount = await filters.count();
+  expect(filterCount).toBeGreaterThan(1);
+
+  for (let index = 1; index < filterCount; index += 1) {
+    const filter = filters.nth(index);
+    const count = await readCount(filter);
+    const label = (await filter.locator('span').innerText())
+      .replace(/\s*\d+\s*$/, '')
+      .trim();
+
+    await filter.click();
+    await expect(filter).toHaveAttribute('aria-pressed', 'true');
+    await expectAnnouncement(count, Math.min(count, 12), ` from ${label}`);
+  }
+
+  await all.click();
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await expectAnnouncement(total, Math.min(total, 12));
+
+  await wall.getByRole('button', { name: 'Contact sheet' }).click();
+  await expectAnnouncement(
+    total,
+    Math.min(total, 12),
+    '',
+    'as a contact sheet',
+  );
+
+  await wall.getByRole('button', { name: /^Show all/ }).click();
+  await expectAnnouncement(total, total, '', 'as a contact sheet');
+
+  await wall.getByRole('button', { name: 'Scatter', exact: true }).click();
+  await expectAnnouncement(total, total);
+});
+
 test('event gallery photos open in the viewer', async ({ page }) => {
   await page.goto('/community/kampala-2026');
   const gallery = page.getByRole('region', { name: /Moments/ });

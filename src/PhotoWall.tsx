@@ -91,7 +91,11 @@ export default function PhotoWall({
   const collapsed = !expanded && visible.length > COLLAPSED_COUNT;
   const shown = collapsed ? visible.slice(0, COLLAPSED_COUNT) : visible;
   const chapter = chapters.find((item) => item.id === chapterId);
-  const status = `Showing ${visible.length} photos${
+  const count = collapsed
+    ? `${shown.length} of ${visible.length}`
+    : `${shown.length}`;
+  const photoLabel = visible.length === 1 ? 'photo' : 'photos';
+  const status = `Showing ${count} ${photoLabel}${
     chapter ? ` from ${chapter.title}` : ''
   }, ${layout === 'scatter' ? 'scattered' : 'as a contact sheet'}.`;
 

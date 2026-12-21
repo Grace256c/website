@@ -1561,6 +1561,10 @@ h2,
   line-height: var(--font-line-height-site-1-9);
   color: var(--color-neutral-black);
 }
+.faq-list details > p a {
+  color: inherit;
+  text-decoration: underline;
+}
 .cta-section {
   background: var(--lime);
   overflow: hidden;

@@ -10,6 +10,73 @@ import {
 
 const screenshotDirectory = '.preview';
 
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+  for (const activation of ['pointer', 'keyboard'] as const) {
+    test(`Back to top respects ${reducedMotion} with ${activation} activation`, async ({
+      page,
+    }) => {
+      if (activation === 'keyboard') {
+        await page.setViewportSize({ width: 390, height: 844 });
+      }
+      // Change the preference after hydration to verify it is read on activation.
+      await page.emulateMedia({
+        reducedMotion: reducedMotion === 'reduce' ? 'no-preference' : 'reduce',
+      });
+      await page.goto('/');
+      const button = page.getByRole('button', { name: 'Back to top' });
+      await expect(button).toBeHidden();
+      await page.emulateMedia({ reducedMotion });
+      await page.evaluate(() =>
+        window.scrollTo({ top: 1200, behavior: 'instant' }),
+      );
+      await expect(button).toBeVisible();
+
+      await page.evaluate(() => {
+        const scrolls: number[] = [];
+        const originalScrollTo = window.scrollTo.bind(window);
+        // Observe real scroll requests without replacing browser scrolling.
+        window.scrollTo = (
+          optionsOrX?: ScrollToOptions | number,
+          y?: number,
+        ) => {
+          if (typeof optionsOrX === 'number') {
+            scrolls.push(y ?? 0);
+            originalScrollTo(optionsOrX, y ?? 0);
+          } else {
+            scrolls.push(optionsOrX?.top ?? window.scrollY);
+            originalScrollTo(optionsOrX);
+          }
+        };
+        (window as Window & { backToTopScrolls?: number[] }).backToTopScrolls =
+          scrolls;
+      });
+
+      if (activation === 'keyboard') {
+        await button.focus();
+        await expect(button).toBeFocused();
+        await button.press('Enter');
+      } else {
+        await button.click();
+      }
+
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await expect(button).toBeHidden();
+      const scrolls = await page.evaluate(
+        () =>
+          (window as Window & { backToTopScrolls?: number[] })
+            .backToTopScrolls ?? [],
+      );
+      if (reducedMotion === 'reduce') {
+        expect(scrolls).toEqual([0]);
+      } else {
+        expect(scrolls.length).toBeGreaterThan(1);
+        expect(scrolls.some((top) => top > 0 && top < 1200)).toBe(true);
+        expect(scrolls.at(-1)).toBe(0);
+      }
+    });
+  }
+}
+
 function at(path: string) {
   return new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?$`);
 }

@@ -289,22 +289,23 @@ for (const width of [320, 390, 1440]) {
       name: /Application good first issues/,
     });
     const documentation = contributions.getByRole('link', {
-      name: /Open the docs/,
+      name: /Make the docs clearer/,
     });
 
     await expect(website).toContainText('Improve the website');
     await expect(application).toContainText(
       'Formulus, Synkronus or ODE Desktop',
     );
-    await expect(documentation).toHaveAttribute(
-      'href',
-      'https://docs.opendataensemble.org/docs',
+    const documentationItem = contributions.getByRole('listitem').filter({
+      has: page.getByRole('link', { name: /Make the docs clearer/ }),
+    });
+    await expect(documentationItem.getByRole('link')).toHaveCount(1);
+    await expect(documentationItem).not.toContainText(
+      'Website good first issues',
     );
-    await expect(
-      contributions.getByRole('listitem').filter({
-        has: page.getByRole('link', { name: /Open the docs/ }),
-      }),
-    ).not.toContainText('good first issues');
+    await expect(documentationItem).not.toContainText(
+      'Application good first issues',
+    );
     await website.focus();
     await page.keyboard.press('Tab');
     await expect(application).toBeFocused();

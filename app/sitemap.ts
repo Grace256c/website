@@ -9,6 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/about/',
     '/community/',
     '/community/kampala-2026/',
+    '/stories/',
     '/contact/',
   ].map((path) => ({ url: `${PUBLIC_SITE_URL}${path}` }));
 }

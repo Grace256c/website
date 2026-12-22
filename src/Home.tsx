@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import FieldGlobe from './FieldGlobe';
 import EventTeaser from './EventTeaser';
+import FieldStoryTeaser from './FieldStoryTeaser';
 import Testimonials from './Testimonials';
 import { BrandMark, Icon, type IconName } from './Icons';
 import { asset } from './asset';
@@ -456,6 +457,7 @@ export default function Home() {
           );
         })}
       </section>
+      <FieldStoryTeaser />
       <EventTeaser />
       <Testimonials />
       <section

@@ -240,10 +240,16 @@ test('header, footer, and product links match the docs site', async ({
 
   await page.goto('/community');
   await expect(
-    page.getByRole('link', { name: /Good first issues/ }),
+    page.getByRole('link', { name: /Website good first issues/ }),
   ).toHaveAttribute(
     'href',
     `${GITHUB_WEBSITE_ISSUES}?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22`,
+  );
+  await expect(
+    page.getByRole('link', { name: /Application good first issues/ }),
+  ).toHaveAttribute(
+    'href',
+    `${GITHUB_ISSUES}?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22`,
   );
   await expect(
     page.getByRole('link', { name: /Report an issue/ }),

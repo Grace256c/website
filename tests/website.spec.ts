@@ -1032,6 +1032,109 @@ test('testimonial dialog preserves validation, submission, and persistence', asy
   );
 });
 
+for (const width of [1440, 390]) {
+  test(`testimonial validation associates errors and supports keyboard correction at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/');
+    const opener = page.getByRole('button', { name: 'Share Your Experience' });
+    await opener.focus();
+    await opener.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Share Your Experience' });
+    const name = dialog.getByLabel('Name', { exact: false });
+    const email = dialog.getByLabel('Email');
+    const quote = dialog.getByLabel('Your Experience');
+    const submit = dialog.getByRole('button', { name: 'Submit Testimonial' });
+    const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+
+    await expect(
+      dialog.getByRole('button', { name: 'Close form' }),
+    ).toBeFocused();
+    for (const field of [
+      dialog.locator('input[type="file"]'),
+      name,
+      email,
+      dialog.getByLabel('Role', { exact: true }),
+      dialog.getByLabel('Organization'),
+      quote,
+      cancel,
+      submit,
+    ]) {
+      await page.keyboard.press('Tab');
+      await expect(field).toBeFocused();
+    }
+    await submit.press('Enter');
+    await expect(name).toBeFocused();
+
+    for (const [field, id, message] of [
+      [name, 'testimonial-name-error', 'Name is required'],
+      [email, 'testimonial-email-error', 'Email is required'],
+      [quote, 'testimonial-quote-error', 'Quote is required'],
+    ] as const) {
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+      await expect(field).toHaveAttribute('aria-describedby', id);
+      await expect(field).toHaveAccessibleDescription(message);
+      await expect(dialog.locator(`#${id}`)).toHaveAttribute('role', 'alert');
+      await expect(dialog.locator(`#${id}`)).toHaveText(message);
+    }
+
+    await name.fill(' ');
+    await expect(name).toHaveAccessibleDescription('Name is required');
+    await name.fill('Test contributor');
+    await expect(name).toHaveAttribute('aria-invalid', 'false');
+    await expect(name).not.toHaveAttribute('aria-describedby', /.+/);
+    await expect(name).toHaveAccessibleDescription('');
+    await expect(name).toBeFocused();
+    await expect(email).toHaveAccessibleDescription('Email is required');
+    await expect(quote).toHaveAccessibleDescription('Quote is required');
+
+    await page.keyboard.press('Tab');
+    await expect(email).toBeFocused();
+    await email.fill('invalid-email');
+    await email.press('Enter');
+    await expect(email).toBeFocused();
+    await expect(email).toHaveAccessibleDescription('Invalid email format');
+    await expect(email).toHaveAttribute(
+      'aria-describedby',
+      'testimonial-email-error',
+    );
+    await email.fill('contributor@example.org');
+    await expect(email).toHaveAttribute('aria-invalid', 'false');
+    await expect(email).not.toHaveAttribute('aria-describedby', /.+/);
+    await expect(quote).toHaveAccessibleDescription('Quote is required');
+
+    for (const field of [
+      dialog.getByLabel('Role', { exact: true }),
+      dialog.getByLabel('Organization'),
+      quote,
+      cancel,
+      submit,
+    ]) {
+      await page.keyboard.press('Tab');
+      await expect(field).toBeFocused();
+    }
+    await submit.press('Enter');
+    await expect(quote).toBeFocused();
+    await quote.fill(
+      'A fictional submission for accessibility regression testing.',
+    );
+    await expect(quote).toHaveAttribute('aria-invalid', 'false');
+    await expect(quote).not.toHaveAttribute('aria-describedby', /.+/);
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(submit).toBeFocused();
+    await submit.press('Enter');
+    await expect(dialog).not.toBeVisible();
+    await expect(opener).toBeFocused();
+    await expect(page.locator('.testimonial-card').first()).toContainText(
+      'Test contributor',
+    );
+  });
+}
+
 test('testimonial form rejects unsupported image formats', async ({ page }) => {
   await page.goto('/');
 
@@ -1092,6 +1195,13 @@ test('testimonial form rejects images larger than 5 MB', async ({ page }) => {
   });
 
   await expect(dialog.getByText('File size must be 5MB or less')).toBeVisible();
+  await expect(dialog.locator('input[type="file"]')).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  );
+  await expect(
+    dialog.locator('input[type="file"]'),
+  ).toHaveAccessibleDescription('File size must be 5MB or less');
 
   await expect(
     dialog.getByRole('img', { name: 'Profile preview' }),
@@ -1130,6 +1240,21 @@ test('testimonial form clears photo errors after selecting a valid JPEG', async 
   const error = dialog.getByText('Only PNG and JPG images are allowed');
 
   await expect(error).toBeVisible();
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(input).toHaveAttribute(
+    'aria-describedby',
+    'testimonial-photo-error',
+  );
+  await expect(input).toHaveAccessibleDescription(
+    'Only PNG and JPG images are allowed',
+  );
+  await expect(error).toHaveAttribute('role', 'alert');
+  await dialog.getByRole('button', { name: 'Submit Testimonial' }).click();
+  await expect(input).toHaveAccessibleDescription(
+    'Only PNG and JPG images are allowed',
+  );
+  const name = dialog.getByLabel('Name', { exact: false });
+  await expect(name).toBeFocused();
 
   // Generate a small valid JPEG
   const jpeg = await page.evaluate(() => {
@@ -1149,6 +1274,11 @@ test('testimonial form clears photo errors after selecting a valid JPEG', async 
 
   // Verify that the error disappears
   await expect(error).not.toBeVisible();
+  await expect(input).toHaveAttribute('aria-invalid', 'false');
+  await expect(input).not.toHaveAttribute('aria-describedby', /.+/);
+  await expect(input).toHaveAccessibleDescription('');
+  await expect(name).toHaveAccessibleDescription('Name is required');
+  await expect(name).toBeFocused();
 
   // Verify that the JPEG preview appears
   await expect(

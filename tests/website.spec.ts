@@ -167,21 +167,24 @@ test('header, footer, and product links match the docs site', async ({
     'href',
     `${origin}/docs`,
   );
-  await expect(
-    footer.getByRole('link', { name: 'Getting started' }),
-  ).toHaveAttribute('href', `${origin}/docs/getting-started`);
+  await expect(footer.getByRole('link', { name: 'Tutorials' })).toHaveAttribute(
+    'href',
+    `${origin}/docs/tutorials`,
+  );
   await expect(footer.getByRole('link', { name: 'Downloads' })).toHaveAttribute(
     'href',
     `${origin}/downloads`,
   );
-  await expect(footer.getByRole('link', { name: 'Using ODE' })).toHaveAttribute(
-    'href',
-    `${origin}/docs/using`,
-  );
+  await expect(
+    footer.getByRole('link', { name: 'How-to guides' }),
+  ).toHaveAttribute('href', `${origin}/docs/how-to`);
   await expect(footer.getByRole('link', { name: 'Reference' })).toHaveAttribute(
     'href',
     `${origin}/docs/reference`,
   );
+  await expect(
+    footer.getByRole('link', { name: 'Explanation' }),
+  ).toHaveAttribute('href', `${origin}/docs/explanation`);
   await expect(footer.getByRole('link', { name: 'Forum' })).toHaveAttribute(
     'href',
     'https://forum.opendataensemble.org',

@@ -33,17 +33,20 @@ export default function SiteFooter() {
               <a href={DOCS} target="_blank" rel="noreferrer">
                 Overview
               </a>
-              <a href={docs.gettingStarted} target="_blank" rel="noreferrer">
-                Getting started
+              <a href={docs.tutorials} target="_blank" rel="noreferrer">
+                Tutorials
               </a>
-              <a href={DOWNLOADS} target="_blank" rel="noreferrer">
-                Downloads
-              </a>
-              <a href={docs.using} target="_blank" rel="noreferrer">
-                Using ODE
+              <a href={docs.howTo} target="_blank" rel="noreferrer">
+                How-to guides
               </a>
               <a href={docs.reference} target="_blank" rel="noreferrer">
                 Reference
+              </a>
+              <a href={docs.explanation} target="_blank" rel="noreferrer">
+                Explanation
+              </a>
+              <a href={DOWNLOADS} target="_blank" rel="noreferrer">
+                Downloads
               </a>
             </div>
             <div>

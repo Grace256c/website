@@ -72,12 +72,11 @@ If Google Chrome is already installed, skip the browser download:
 PLAYWRIGHT_CHROMIUM_CHANNEL=chrome pnpm test
 ```
 
-Tests automatically start and stop a local preview of `out/` if one isn't already running. Browser tests cover desktop and mobile rendering, runtime errors, tabs and keyboard navigation, the offline/sync demo, dialog dismissal and focus restoration, FAQs, internal link targets, and horizontal overflow at seven viewport widths. Screenshots are written to `.preview/`; failure traces are under `test-results/`.
+Tests automatically start and stop a local preview of `out/` if one isn't already running. Browser tests cover desktop and mobile rendering, runtime errors, product/workflow tabs and keyboard navigation, dialog focus trapping and dismissal (including testimonial submission and photo validation), FAQs, contact form/copy flows, community photo wall and event gallery viewer, internal and docs redirect links, social preview metadata, robots/sitemap, icons, and horizontal overflow across phone, tablet, and desktop widths. Screenshots are written to `.preview/`; failure traces are under `test-results/`.
 
 ## Content and behavior
 
 - Product copy follows this repository's offline-first, clearinghouse architecture. Documentation and community links use the public ODE website and GitHub.
-- The interactive demo is a **simulation**, not a Formulus session. Sample observations live in React state only. Closing the dialog discards them; no observations are persisted or transmitted.
 - Brand treatment and globe artwork are custom SVGs. Inter is stored in `app/fonts` and served by this site; there are no runtime font services, trackers, API keys, or analytics.
 - Native dialogs and disclosure elements, accessible tabs, visible focus states, mobile navigation, a skip link, and reduced-motion styles are included.
 - `pnpm build` writes static HTML, CSS, and JS to `out/`. Serve that folder with `pnpm start`, or deploy it to GitHub Pages.
@@ -87,9 +86,8 @@ Tests automatically start and stop a local preview of `out/` if one isn't alread
 - `app/layout.tsx`: document metadata, fonts, and global styles
 - `app/page.tsx`: home route
 - `src/Home.tsx`: home page content, product tabs, and calls to action
-- `src/styles.css`: design system, layouts, responsive styles, and demo styling
+- `src/styles.css`: design system, layouts, and responsive styles
 - `src/FieldGlobe.tsx` / `src/FieldGlobe.css`: hero artwork and motion
-- `src/Demo.tsx`: sample collection and simulated synchronization
 - `src/Icons.tsx`: local SVG iconography and the website's ODE wordmark symbol
 - `scripts/preview.mjs`: static file server and time-limited local preview
 - `tests/website.spec.ts`: browser smoke and interaction tests

@@ -5079,6 +5079,9 @@ body.modal-open .back-to-top {
 .home-card .inline-link {
   margin-top: var(--spacing-5);
 }
+.desktop-downloads .button {
+  margin-top: var(--spacing-5);
+}
 @media (max-width: 900px) {
   .home-grid-3,
   .home-grid-2 {

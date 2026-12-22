@@ -1291,3 +1291,84 @@ test('old documentation links forward to the docs subdomain', async ({
     await expect(page).toHaveURL(target);
   }
 });
+
+const releaseApi =
+  'https://api.github.com/repos/OpenDataEnsemble/ode/releases/latest';
+const microsoftInstaller =
+  'https://get.microsoft.com/installer/download/9NJW9HTGLJHX?referrer=appbadge';
+
+test('Desktop downloads use official Windows and notarized Mac installers', async ({
+  page,
+}) => {
+  const name = 'ode-desktop-darwin-universal-1.5.0-notarized.dmg';
+  const macUrl = `https://github.com/OpenDataEnsemble/ode/releases/download/v1.5.0/${name}`;
+  await page.route(releaseApi, (route) =>
+    route.fulfill({
+      json: {
+        tag_name: 'v1.5.0',
+        draft: false,
+        prerelease: false,
+        assets: [{ name, browser_download_url: macUrl }],
+      },
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
+  await page.goto('/#desktop-downloads');
+  const section = page.getByRole('region', { name: 'Download ODE Desktop' });
+  await expect(
+    section.getByRole('link', { name: 'Download for Windows' }),
+  ).toHaveAttribute('href', microsoftInstaller);
+  await expect(
+    section.getByRole('link', { name: 'Download for Mac' }),
+  ).toHaveAttribute('href', macUrl);
+});
+
+test('an ad-hoc Mac DMG is never promoted as a trusted download', async ({
+  page,
+}) => {
+  const name = 'ode-desktop-darwin-universal-1.5.0.dmg';
+  await page.route(releaseApi, (route) =>
+    route.fulfill({
+      json: {
+        tag_name: 'v1.5.0',
+        assets: [
+          {
+            name,
+            browser_download_url: `https://github.com/OpenDataEnsemble/ode/releases/download/v1.5.0/${name}`,
+          },
+        ],
+      },
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Download ODE Desktop' });
+  await expect(section.getByRole('status')).toContainText(
+    'not available for the latest stable release yet',
+  );
+  await expect(
+    section.getByRole('link', { name: 'Download for Mac' }),
+  ).toHaveCount(0);
+  await expect(
+    section.getByRole('link', { name: 'Download for Windows' }),
+  ).toHaveAttribute('href', microsoftInstaller);
+});
+
+test('Windows remains downloadable when the release API fails', async ({
+  page,
+}) => {
+  await page.route(releaseApi, (route) =>
+    route.fulfill({
+      status: 403,
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Download ODE Desktop' });
+  await expect(section.getByRole('status')).toContainText(
+    'Unable to check the Mac download.',
+  );
+  await expect(
+    section.getByRole('link', { name: 'Download for Windows' }),
+  ).toHaveAttribute('href', microsoftInstaller);
+});

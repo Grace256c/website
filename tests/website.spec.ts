@@ -391,10 +391,16 @@ test('header, footer, and product links match the docs site', async ({
 
   await page.goto('/community');
   await expect(
-    page.getByRole('link', { name: /Good first issues/ }),
+    page.getByRole('link', { name: /Website good first issues/ }),
   ).toHaveAttribute(
     'href',
     `${GITHUB_WEBSITE_ISSUES}?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22`,
+  );
+  await expect(
+    page.getByRole('link', { name: /Application good first issues/ }),
+  ).toHaveAttribute(
+    'href',
+    `${GITHUB_ISSUES}?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22`,
   );
   await expect(
     page.getByRole('link', { name: /Report an issue/ }),
@@ -409,6 +415,81 @@ test('header, footer, and product links match the docs site', async ({
     page.getByRole('link', { name: /Development setup/ }),
   ).toHaveAttribute('href', `${origin}/docs/development/setup`);
 });
+
+for (const width of [320, 390, 1440]) {
+  test(`community code contribution links distinguish repositories and work by keyboard at ${width}px`, async ({
+    page,
+    context,
+  }) => {
+    // Keep external navigation deterministic while exercising real link activation.
+    await context.route('https://github.com/OpenDataEnsemble/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<title>GitHub test destination</title>',
+      }),
+    );
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/community#get-involved');
+    const contributions = page.getByRole('region', {
+      name: /More than one way/,
+    });
+    const website = contributions.getByRole('link', {
+      name: /Website good first issues/,
+    });
+    const application = contributions.getByRole('link', {
+      name: /Application good first issues/,
+    });
+    const documentation = contributions.getByRole('link', {
+      name: /Make the docs clearer/,
+    });
+
+    await expect(website).toContainText('Improve the website');
+    await expect(application).toContainText(
+      'Formulus, Synkronus or ODE Desktop',
+    );
+    const documentationItem = contributions.getByRole('listitem').filter({
+      has: page.getByRole('link', { name: /Make the docs clearer/ }),
+    });
+    await expect(documentationItem.getByRole('link')).toHaveCount(1);
+    await expect(documentationItem).not.toContainText(
+      'Website good first issues',
+    );
+    await expect(documentationItem).not.toContainText(
+      'Application good first issues',
+    );
+    await website.focus();
+    await page.keyboard.press('Tab');
+    await expect(application).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(documentation).toBeFocused();
+
+    for (const [link, path] of [
+      [website, '/OpenDataEnsemble/website/issues'],
+      [application, '/OpenDataEnsemble/ode/issues'],
+    ] as const) {
+      const href = (await link.getAttribute('href'))!;
+      const destination = new URL(href);
+      expect(destination.origin).toBe('https://github.com');
+      expect(destination.pathname).toBe(path);
+      expect(destination.searchParams.get('q')).toBe(
+        'is:issue is:open label:"good first issue"',
+      );
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noreferrer');
+      await link.scrollIntoViewIfNeeded();
+      const bounds = await link.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      await link.focus();
+      const popupPromise = page.waitForEvent('popup');
+      await link.press('Enter');
+      const popup = await popupPromise;
+      await expect(popup).toHaveURL(href);
+      await popup.close();
+    }
+  });
+}
 
 test('contact form fills a mailto for general or security', async ({
   page,

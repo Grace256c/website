@@ -27,6 +27,9 @@ export const docs = {
   whatIsOde: `${DOCS}/getting-started/what-is-ode`,
   architecture: `${DOCS}/getting-started/architecture-overview`,
   using: `${DOCS}/using`,
+  workingOffline: `${DOCS}/using/working-offline`,
+  deployment: `${DOCS}/guides/deployment`,
+  formDesign: `${DOCS}/guides/form-design`,
   reference: `${DOCS}/reference`,
   formulus: `${DOCS}/reference/formulus`,
   formplayer: `${DOCS}/reference/formplayer`,
@@ -45,7 +48,16 @@ export const docs = {
   license: `${DOCS}/legal/open-source-license`,
 } as const;
 
-export const faqs = [
+type Faq = {
+  question: string;
+  answer: string;
+  guide?: {
+    label: string;
+    href: string;
+  };
+};
+
+export const faqs: readonly Faq[] = [
   {
     question: 'What is Open Data Ensemble?',
     answer:
@@ -55,15 +67,21 @@ export const faqs = [
     question: 'Does it really work without internet?',
     answer:
       'Yes. Formulus is offline-first: forms and custom app bundles run on the device, and observations and attachments are stored locally. You need a connection for initial setup, downloading bundles, and synchronizing, but not for everyday field collection once you’re set up.',
+    guide: {
+      label: 'Read the Working Offline guide',
+      href: docs.workingOffline,
+    },
   },
   {
     question: 'Can I host it myself?',
     answer:
       'Yes. You can deploy Synkronus on your own infrastructure with Docker and point the ODE clients at that server. You are responsible for the deployment, access controls, backups, and hosting costs. The documentation covers the architecture and setup.',
+    guide: { label: 'Read the deployment guide', href: docs.deployment },
   },
   {
     question: 'Can I build my own forms and apps?',
     answer:
       'Yes. Define forms with JSON Schema and JSON Forms, or build a custom HTML, CSS, and JavaScript app bundle. Formulus stores observations, attachments, and handles synchronization. ODE Desktop includes a workbench for local development.',
+    guide: { label: 'Read the Form Design guide', href: docs.formDesign },
   },
 ];

@@ -106,6 +106,90 @@ test('FAQ answers expand and collapse', async ({ page }) => {
   await expect(answer).not.toBeVisible();
 });
 
+test('FAQ answers offer relevant guides and support keyboard navigation', async ({
+  page,
+}) => {
+  await page.goto('/about');
+
+  const origin = 'https://docs.opendataensemble.org/docs';
+  const items = page.locator('.faq-list details');
+
+  const introductory = items.filter({
+    hasText: 'What is Open Data Ensemble?',
+  });
+
+  await introductory.locator('summary').click();
+  await expect(introductory.locator('p')).toBeVisible();
+  await expect(introductory.getByRole('link')).toHaveCount(0);
+  await introductory.locator('summary').click();
+
+  const guides = [
+    {
+      question: 'Does it really work without internet?',
+      label: 'Read the Working Offline guide',
+      href: `${origin}/using/working-offline`,
+    },
+    {
+      question: 'Can I host it myself?',
+      label: 'Read the deployment guide',
+      href: `${origin}/guides/deployment`,
+    },
+    {
+      question: 'Can I build my own forms and apps?',
+      label: 'Read the Form Design guide',
+      href: `${origin}/guides/form-design`,
+    },
+  ];
+
+  for (const guide of guides) {
+    const item = items.filter({ hasText: guide.question });
+    const summary = item.locator('summary');
+
+    await expect(item.locator('a')).toBeHidden();
+
+    await summary.focus();
+    await page.keyboard.press('Enter');
+
+    const link = item.getByRole('link', {
+      name: guide.label,
+      exact: true,
+    });
+
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', guide.href);
+
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await expect(item.locator('a')).toBeHidden();
+  }
+
+  // Keep browser tests independent of external documentation availability.
+  await page.route(`${origin}/**`, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<html><title>Documentation destination</title></html>',
+    }),
+  );
+
+  const offline = items.filter({
+    hasText: guides[0].question,
+  });
+
+  await offline.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+
+  await expect(
+    offline.getByRole('link', { name: guides[0].label }),
+  ).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(guides[0].href);
+});
+
 test('all internal navigation links have real targets', async ({ page }) => {
   await page.goto('/');
   const broken = await page

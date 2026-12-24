@@ -791,6 +791,97 @@ test('mobile navigation is usable', async ({ page }) => {
   });
 });
 
+test('mobile navigation supports keyboard opening and dismissal', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+
+  const toggle = page.locator('#menu-toggle');
+  const navigation = page.locator('#main-navigation');
+  const community = navigation.getByRole('link', {
+    name: 'Community',
+    exact: true,
+  });
+
+  async function expectMenu(open: boolean) {
+    await expect(toggle).toHaveAttribute('aria-expanded', String(open));
+    await expect(toggle).toHaveAccessibleName(
+      open ? 'Close menu' : 'Open menu',
+    );
+
+    if (open) {
+      await expect(navigation).toBeVisible();
+    } else {
+      await expect(navigation).toBeHidden();
+    }
+  }
+
+  async function tabToToggle() {
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      await page.keyboard.press('Tab');
+
+      if (
+        await toggle.evaluate((element) => document.activeElement === element)
+      ) {
+        break;
+      }
+    }
+
+    await expect(toggle).toBeFocused();
+  }
+
+  await expectMenu(false);
+  await expect(toggle).toHaveAttribute('aria-controls', 'main-navigation');
+
+  // Open with the keyboard and move directly to the first menu link.
+  await tabToToggle();
+  await page.keyboard.press('Enter');
+  await expectMenu(true);
+  await expect(community).toBeFocused();
+
+  // Tab continues through the visible menu links.
+  await page.keyboard.press('Tab');
+  await expect(
+    navigation.getByRole('link', { name: 'Overview', exact: true }),
+  ).toBeFocused();
+
+  // Escape from a link dismisses the menu and restores focus.
+  await page.keyboard.press('Escape');
+  await expectMenu(false);
+  await expect(toggle).toBeFocused();
+
+  // Space also opens the native button.
+  await page.keyboard.press('Space');
+  await expectMenu(true);
+  await expect(community).toBeFocused();
+
+  // Escape must work while focus is on the toggle itself.
+  await tabToToggle();
+  await page.keyboard.press('Escape');
+  await expectMenu(false);
+  await expect(toggle).toBeFocused();
+
+  // Following an internal link retains normal navigation behaviour.
+  await page.keyboard.press('Enter');
+  await expectMenu(true);
+  await expect(community).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(at('/community'));
+  await expectMenu(false);
+
+  // Desktop navigation remains available without the mobile toggle.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(navigation).toBeVisible();
+  await expect(toggle).toBeHidden();
+
+  await community.focus();
+  await page.keyboard.press('Escape');
+  await expect(community).toBeFocused();
+  await expect(navigation).toBeVisible();
+});
+
 test('layouts do not overflow at phone, tablet, or desktop widths', async ({
   page,
 }) => {

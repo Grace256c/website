@@ -21,6 +21,11 @@ export default function BackToTop() {
   }, []);
 
   const scrollToTop = () => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
+
     const duration = 800;
     const start = window.scrollY;
     const startTime = performance.now();

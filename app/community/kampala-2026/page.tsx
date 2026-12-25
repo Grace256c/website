@@ -272,6 +272,45 @@ export default function Kampala2026Page() {
         </Link>
       </section>
 
+      <section
+        className="container home-section event-community-voices"
+        aria-labelledby="community-voices-title"
+      >
+        <div className="event-community-voices-copy">
+          <span className="eyebrow">COMMUNITY VOICES</span>
+          <h2 id="community-voices-title">
+            Hear from the <span className="serif-word">community.</span>
+          </h2>
+          <p>
+            Revisit ODE Community Days Kampala 2026 through the official event
+            video and discover the people behind the community.
+          </p>
+        </div>
+
+        <iframe
+          className="event-community-video"
+          src="https://www.youtube-nocookie.com/embed/MUEUKIXG1KY?autoplay=0"
+          title="ODE Community Days Kampala 2026 - Community Voices"
+          loading="lazy"
+          allow="encrypted-media; picture-in-picture; fullscreen"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allowFullScreen
+        />
+
+        <p className="event-community-video-fallback">
+          Unable to play the embedded video?{' '}
+          <a
+            className="inline-link"
+            href="https://www.youtube.com/watch?v=MUEUKIXG1KY"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Watch the Kampala 2026 video on YouTube{' '}
+            <Icon name="diagonal" size="var(--icon-size-site-18)" />
+          </a>
+        </p>
+      </section>
+
       <section className="event-close" aria-labelledby="close-title">
         <div className="container event-close-grid">
           <div className="event-close-copy">

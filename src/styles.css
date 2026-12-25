@@ -1561,6 +1561,10 @@ h2,
   line-height: var(--font-line-height-site-1-9);
   color: var(--color-neutral-black);
 }
+.faq-list details > p a {
+  color: inherit;
+  text-decoration: underline;
+}
 .cta-section {
   background: var(--lime);
   overflow: hidden;
@@ -5077,6 +5081,9 @@ body.modal-open .back-to-top {
   border-radius: var(--border-radius-lg);
 }
 .home-card .inline-link {
+  margin-top: var(--spacing-5);
+}
+.desktop-downloads .button {
   margin-top: var(--spacing-5);
 }
 @media (max-width: 900px) {

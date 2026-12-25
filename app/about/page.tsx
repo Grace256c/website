@@ -205,7 +205,15 @@ export default function AboutPage() {
                 <span>{faq.question}</span>
                 <Icon name="plus" size="var(--icon-size-md)" />
               </summary>
-              <p>{faq.answer}</p>
+              <p>
+                {faq.answer}
+                {faq.guide && (
+                  <>
+                    {' '}
+                    <a href={faq.guide.href}>{faq.guide.label}</a>
+                  </>
+                )}
+              </p>
             </details>
           ))}
         </div>

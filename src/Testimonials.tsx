@@ -318,6 +318,7 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
     quote: '',
   });
   const [photoPreview, setPhotoPreview] = useState<string>('');
+  const [isPhotoLoading, setIsPhotoLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -325,7 +326,13 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
     if (name === 'name' && !value.trim()) return 'Name is required';
     if (name === 'email') {
       if (!value.trim()) return 'Email is required';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+      const emailInput =
+        dialogRef.current?.querySelector<HTMLInputElement>('#email');
+
+      if (
+        emailInput?.validity.typeMismatch ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+      )
         return 'Invalid email format';
     }
     if (name === 'quote') {
@@ -351,6 +358,8 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
     if (!file) return;
 
     setPhotoPreview('');
+    setIsPhotoLoading(false);
+
     if (!allowedTypes.includes(file.type)) {
       input.value = '';
       setErrors((prev) => ({
@@ -370,18 +379,47 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
       return;
     }
 
+    setIsPhotoLoading(true);
+
     const reader = new FileReader();
     reader.onload = () => {
       if (input.files?.[0] !== file) return;
       setPhotoPreview((reader.result as string) ?? '');
       setErrors((prev) => ({ ...prev, photo: '' }));
+      setIsPhotoLoading(false);
+    };
+    reader.onerror = () => {
+      if (input.files?.[0] !== file) return;
+      input.value = '';
+      setIsPhotoLoading(false);
+      setErrors((prev) => ({
+        ...prev,
+        photo: 'Unable to read the selected photo',
+      }));
     };
     reader.readAsDataURL(file);
   };
 
+  const handleRemovePhoto = () => {
+    const input = dialogRef.current?.querySelector<HTMLInputElement>('#photo');
+
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+
+    setPhotoPreview('');
+    setIsPhotoLoading(false);
+    setErrors((prev) => ({ ...prev, photo: '' }));
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || isPhotoLoading) return;
+
     const newErrors: Record<string, string> = {};
+
+    if (errors.photo) newErrors.photo = errors.photo;
 
     for (const name of ['name', 'email', 'quote'] as const) {
       const error = getFieldError(name, formData[name]);
@@ -390,7 +428,7 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
 
     if (Object.keys(newErrors).length > 0) {
       pendingErrorFocusRef.current = Object.keys(newErrors)[0];
-      setErrors((prev) => ({ ...prev, ...newErrors }));
+      setErrors(newErrors);
       return;
     }
 
@@ -547,6 +585,16 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
               {errors.photo}
             </span>
           )}
+          {(photoPreview || errors.photo || isPhotoLoading) && (
+            <button
+              type="button"
+              className="button button-outline photo-remove-button"
+              onClick={handleRemovePhoto}
+              disabled={isSubmitting}
+            >
+              Remove photo
+            </button>
+          )}
         </div>
 
         <div className="form-row">
@@ -677,7 +725,7 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
           type="submit"
           form="testimonial-form"
           className="button button-lime"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isPhotoLoading}
         >
           {isSubmitting ? 'Submitting...' : 'Submit Testimonial'}{' '}
           <Icon name="check" size="var(--icon-size-site-18)" />

@@ -4820,6 +4820,16 @@ h2,
     background var(--duration-site-0-2s);
 }
 
+.photo-upload:focus-within .photo-upload-label {
+  outline: var(--border-width-medium) solid var(--ink);
+  outline-offset: var(--size-2);
+}
+
+.photo-remove-button {
+  align-self: flex-start;
+  margin-top: var(--size-2);
+}
+
 .photo-upload-label:hover {
   border-color: var(--color-brand-secondary-600);
   background: var(--color-neutral-white);

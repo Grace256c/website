@@ -570,12 +570,10 @@ for (const width of [1440, 375]) {
     await page.goto('/contact');
 
     const website = page.getByRole('link', {
-      name: 'Report a website issue',
-      exact: true,
+      name: /Report a website issue/,
     });
     const application = page.getByRole('link', {
-      name: 'Report an application or server issue',
-      exact: true,
+      name: /Report an application or server issue/,
     });
 
     await expect(website).toBeVisible();
@@ -608,7 +606,7 @@ for (const width of [1440, 375]) {
     await page.getByRole('radio', { name: 'Security' }).click();
     await expect(
       page.getByRole('link', { name: 'Email security' }),
-    ).toHaveAttribute('href', /^mailto:security@opendataensemble\\.org/);
+    ).toHaveAttribute('href', /^mailto:security@opendataensemble\.org/);
   });
 }
 

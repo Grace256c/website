@@ -12,7 +12,6 @@ import { Icon } from '../../src/Icons';
 import LinkList from '../../src/LinkList';
 import PhotoWall from '../../src/PhotoWall';
 import {
-  DOCS,
   FORUM,
   GITHUB,
   GITHUB_CONTRIBUTING,
@@ -32,20 +31,28 @@ export const metadata: Metadata = {
 
 const waysToHelp = [
   {
-    label: 'CODE',
-    title: 'Fix a bug or build a feature',
+    label: 'WEBSITE CODE',
+    title: 'Improve the website',
     description:
-      'Start with website issues labelled “good first issue” or “help wanted”. For anything significant, open an issue and talk it through first.',
+      'Fix a page or improve the ODE website. For anything significant, open an issue and talk it through first.',
     href: `${GITHUB_WEBSITE_ISSUES}?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22`,
-    cta: 'Good first issues',
+    cta: 'Website good first issues',
+  },
+  {
+    label: 'APPLICATION CODE',
+    title: 'Build the applications',
+    description:
+      'Work on Formulus, Synkronus or ODE Desktop. Start with an open issue labelled “good first issue”.',
+    href: `${GITHUB_ISSUES}?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22`,
+    cta: 'Application good first issues',
   },
   {
     label: 'DOCUMENTATION',
     title: 'Make the docs clearer',
     description:
-      'If a section is confusing or out of date, improve it. The docs always need polish.',
-    href: DOCS,
-    cta: 'Open the docs',
+      'Start with a beginner documentation task. If none fits, suggest an improvement in a new issue.',
+    href: `${GITHUB_ISSUES}?q=is%3Aissue+is%3Aopen+label%3Adocumentation+label%3A%22good+first+issue%22`,
+    cta: 'Documentation good first issues',
   },
   {
     label: 'TESTING',

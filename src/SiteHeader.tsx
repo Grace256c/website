@@ -2,14 +2,35 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import Brand from './Brand';
 import { Icon } from './Icons';
 import { DOCS, DOWNLOADS, FORUM, GITHUB, docs } from './site';
 
 export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const firstLinkRef = useRef<HTMLAnchorElement>(null);
+  const focusFirstLink = useRef(false);
   const pathname = (usePathname() || '/').replace(/\/$/, '') || '/';
+
+  useEffect(() => {
+    // The menu is visible after React commits its expanded state.
+    if (menuOpen && focusFirstLink.current) {
+      focusFirstLink.current = false;
+      firstLinkRef.current?.focus();
+    }
+  }, [menuOpen]);
+
+  function handleMenuEscape(event: KeyboardEvent<HTMLElement>) {
+    if (event.key !== 'Escape' || !menuOpen) {
+      return;
+    }
+
+    event.preventDefault();
+    setMenuOpen(false);
+    toggleRef.current?.focus();
+  }
 
   return (
     <header className="site-header">
@@ -24,16 +45,12 @@ export default function SiteHeader() {
           aria-label="Main navigation"
           className={`main-nav ${menuOpen ? 'is-open' : ''}`}
           onClick={() => setMenuOpen(false)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              setMenuOpen(false);
-              document.getElementById('menu-toggle')?.focus();
-            }
-          }}
+          onKeyDown={handleMenuEscape}
           id="main-navigation"
         >
           <div className="nav-group">
             <Link
+              ref={firstLinkRef}
               href="/community"
               aria-current={
                 pathname === '/community'
@@ -104,12 +121,18 @@ export default function SiteHeader() {
           Get started <Icon name="diagonal" size="var(--icon-size-sm)" />
         </a>
         <button
+          ref={toggleRef}
           id="menu-toggle"
           className="icon-button menu-toggle"
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={menuOpen}
           aria-controls="main-navigation"
-          onClick={() => setMenuOpen(!menuOpen)}
+          onClick={(event) => {
+            // Keyboard and assistive technology activation have no click count.
+            focusFirstLink.current = !menuOpen && event.detail === 0;
+            setMenuOpen(!menuOpen);
+          }}
+          onKeyDown={handleMenuEscape}
         >
           <Icon name={menuOpen ? 'close' : 'menu'} size="var(--icon-size-lg)" />
         </button>

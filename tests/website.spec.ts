@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import {
+  DOCS,
   FORUM,
   GITHUB_CONTRIBUTING,
   GITHUB_ISSUES,
@@ -9,6 +10,73 @@ import {
 } from '../src/site';
 
 const screenshotDirectory = '.preview';
+
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+  for (const activation of ['pointer', 'keyboard'] as const) {
+    test(`Back to top respects ${reducedMotion} with ${activation} activation`, async ({
+      page,
+    }) => {
+      if (activation === 'keyboard') {
+        await page.setViewportSize({ width: 390, height: 844 });
+      }
+      // Change the preference after hydration to verify it is read on activation.
+      await page.emulateMedia({
+        reducedMotion: reducedMotion === 'reduce' ? 'no-preference' : 'reduce',
+      });
+      await page.goto('/');
+      const button = page.getByRole('button', { name: 'Back to top' });
+      await expect(button).toBeHidden();
+      await page.emulateMedia({ reducedMotion });
+      await page.evaluate(() =>
+        window.scrollTo({ top: 1200, behavior: 'instant' }),
+      );
+      await expect(button).toBeVisible();
+
+      await page.evaluate(() => {
+        const scrolls: number[] = [];
+        const originalScrollTo = window.scrollTo.bind(window);
+        // Observe real scroll requests without replacing browser scrolling.
+        window.scrollTo = (
+          optionsOrX?: ScrollToOptions | number,
+          y?: number,
+        ) => {
+          if (typeof optionsOrX === 'number') {
+            scrolls.push(y ?? 0);
+            originalScrollTo(optionsOrX, y ?? 0);
+          } else {
+            scrolls.push(optionsOrX?.top ?? window.scrollY);
+            originalScrollTo(optionsOrX);
+          }
+        };
+        (window as Window & { backToTopScrolls?: number[] }).backToTopScrolls =
+          scrolls;
+      });
+
+      if (activation === 'keyboard') {
+        await button.focus();
+        await expect(button).toBeFocused();
+        await button.press('Enter');
+      } else {
+        await button.click();
+      }
+
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await expect(button).toBeHidden();
+      const scrolls = await page.evaluate(
+        () =>
+          (window as Window & { backToTopScrolls?: number[] })
+            .backToTopScrolls ?? [],
+      );
+      if (reducedMotion === 'reduce') {
+        expect(scrolls).toEqual([0]);
+      } else {
+        expect(scrolls.length).toBeGreaterThan(1);
+        expect(scrolls.some((top) => top > 0 && top < 1200)).toBe(true);
+        expect(scrolls.at(-1)).toBe(0);
+      }
+    });
+  }
+}
 
 function at(path: string) {
   return new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?$`);
@@ -34,6 +102,65 @@ test('loads the landing page without browser errors', async ({ page }) => {
   await page.screenshot({ path: `${screenshotDirectory}/hero.png` });
   expect(errors).toEqual([]);
 });
+
+for (const width of [375, 1440]) {
+  test(`footer documentation sections remain accessible at ${width}px`, async ({
+    page,
+    context,
+  }) => {
+    // Live section headings are verified separately; CI only exercises navigation.
+    await context.route('https://docs.opendataensemble.org/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<title>Documentation test destination</title>',
+      }),
+    );
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/');
+    const footer = page.getByRole('contentinfo');
+    const column = footer
+      .getByRole('heading', { name: 'DOCS', exact: true })
+      .locator('..');
+    const destinations = [
+      ['Overview', 'https://docs.opendataensemble.org/docs'],
+      ['Tutorials', 'https://docs.opendataensemble.org/docs/tutorials'],
+      ['How-to guides', 'https://docs.opendataensemble.org/docs/how-to'],
+      ['Reference', 'https://docs.opendataensemble.org/docs/reference'],
+      ['Explanation', 'https://docs.opendataensemble.org/docs/explanation'],
+      ['Downloads', 'https://docs.opendataensemble.org/downloads'],
+    ] as const;
+    await expect(column.getByRole('link')).toHaveText(
+      destinations.map(([label]) => label),
+    );
+    await column.getByRole('link', { name: 'Overview', exact: true }).focus();
+    for (const [index, [label, href]] of destinations.entries()) {
+      const link = column.getByRole('link', { name: label, exact: true });
+      await expect(link).toBeFocused();
+      await expect(link).toHaveAttribute('href', href);
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noreferrer');
+      const bounds = await link.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      if (index < destinations.length - 1) await page.keyboard.press('Tab');
+    }
+    await page.evaluate(() => document.fonts.ready);
+    mkdirSync(screenshotDirectory, { recursive: true });
+    await footer.screenshot({
+      path: `${screenshotDirectory}/docs-footer-${width}.png`,
+    });
+    for (const [label, href] of destinations) {
+      const link = column.getByRole('link', { name: label, exact: true });
+      await link.focus();
+      const popupPromise = page.waitForEvent('popup');
+      await link.press('Enter');
+      const popup = await popupPromise;
+      await expect(popup).toHaveURL(href);
+      await popup.close();
+    }
+  });
+}
 
 test('product tabs work with pointer and keyboard', async ({ page }) => {
   await page.goto('/#platform');
@@ -106,6 +233,90 @@ test('FAQ answers expand and collapse', async ({ page }) => {
   await expect(answer).not.toBeVisible();
 });
 
+test('FAQ answers offer relevant guides and support keyboard navigation', async ({
+  page,
+}) => {
+  await page.goto('/about');
+
+  const origin = 'https://docs.opendataensemble.org/docs';
+  const items = page.locator('.faq-list details');
+
+  const introductory = items.filter({
+    hasText: 'What is Open Data Ensemble?',
+  });
+
+  await introductory.locator('summary').click();
+  await expect(introductory.locator('p')).toBeVisible();
+  await expect(introductory.getByRole('link')).toHaveCount(0);
+  await introductory.locator('summary').click();
+
+  const guides = [
+    {
+      question: 'Does it really work without internet?',
+      label: 'Read the Working Offline guide',
+      href: `${origin}/using/working-offline`,
+    },
+    {
+      question: 'Can I host it myself?',
+      label: 'Read the deployment guide',
+      href: `${origin}/guides/deployment`,
+    },
+    {
+      question: 'Can I build my own forms and apps?',
+      label: 'Read the Form Design guide',
+      href: `${origin}/guides/form-design`,
+    },
+  ];
+
+  for (const guide of guides) {
+    const item = items.filter({ hasText: guide.question });
+    const summary = item.locator('summary');
+
+    await expect(item.locator('a')).toBeHidden();
+
+    await summary.focus();
+    await page.keyboard.press('Enter');
+
+    const link = item.getByRole('link', {
+      name: guide.label,
+      exact: true,
+    });
+
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', guide.href);
+
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await expect(item.locator('a')).toBeHidden();
+  }
+
+  // Keep browser tests independent of external documentation availability.
+  await page.route(`${origin}/**`, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<html><title>Documentation destination</title></html>',
+    }),
+  );
+
+  const offline = items.filter({
+    hasText: guides[0].question,
+  });
+
+  await offline.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+
+  await expect(
+    offline.getByRole('link', { name: guides[0].label }),
+  ).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(guides[0].href);
+});
+
 test('all internal navigation links have real targets', async ({ page }) => {
   await page.goto('/');
   const broken = await page
@@ -167,21 +378,24 @@ test('header, footer, and product links match the docs site', async ({
     'href',
     `${origin}/docs`,
   );
-  await expect(
-    footer.getByRole('link', { name: 'Getting started' }),
-  ).toHaveAttribute('href', `${origin}/docs/getting-started`);
+  await expect(footer.getByRole('link', { name: 'Tutorials' })).toHaveAttribute(
+    'href',
+    `${origin}/docs/tutorials`,
+  );
   await expect(footer.getByRole('link', { name: 'Downloads' })).toHaveAttribute(
     'href',
     `${origin}/downloads`,
   );
-  await expect(footer.getByRole('link', { name: 'Using ODE' })).toHaveAttribute(
-    'href',
-    `${origin}/docs/using`,
-  );
+  await expect(
+    footer.getByRole('link', { name: 'How-to guides' }),
+  ).toHaveAttribute('href', `${origin}/docs/how-to`);
   await expect(footer.getByRole('link', { name: 'Reference' })).toHaveAttribute(
     'href',
     `${origin}/docs/reference`,
   );
+  await expect(
+    footer.getByRole('link', { name: 'Explanation' }),
+  ).toHaveAttribute('href', `${origin}/docs/explanation`);
   await expect(footer.getByRole('link', { name: 'Forum' })).toHaveAttribute(
     'href',
     'https://forum.opendataensemble.org',
@@ -240,10 +454,16 @@ test('header, footer, and product links match the docs site', async ({
 
   await page.goto('/community');
   await expect(
-    page.getByRole('link', { name: /Good first issues/ }),
+    page.getByRole('link', { name: /Website good first issues/ }),
   ).toHaveAttribute(
     'href',
     `${GITHUB_WEBSITE_ISSUES}?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22`,
+  );
+  await expect(
+    page.getByRole('link', { name: /Application good first issues/ }),
+  ).toHaveAttribute(
+    'href',
+    `${GITHUB_ISSUES}?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22`,
   );
   await expect(
     page.getByRole('link', { name: /Report an issue/ }),
@@ -258,6 +478,81 @@ test('header, footer, and product links match the docs site', async ({
     page.getByRole('link', { name: /Development setup/ }),
   ).toHaveAttribute('href', `${origin}/docs/development/setup`);
 });
+
+for (const width of [320, 390, 1440]) {
+  test(`community code contribution links distinguish repositories and work by keyboard at ${width}px`, async ({
+    page,
+    context,
+  }) => {
+    // Keep external navigation deterministic while exercising real link activation.
+    await context.route('https://github.com/OpenDataEnsemble/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<title>GitHub test destination</title>',
+      }),
+    );
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/community#get-involved');
+    const contributions = page.getByRole('region', {
+      name: /More than one way/,
+    });
+    const website = contributions.getByRole('link', {
+      name: /Website good first issues/,
+    });
+    const application = contributions.getByRole('link', {
+      name: /Application good first issues/,
+    });
+    const documentation = contributions.getByRole('link', {
+      name: /Make the docs clearer/,
+    });
+
+    await expect(website).toContainText('Improve the website');
+    await expect(application).toContainText(
+      'Formulus, Synkronus or ODE Desktop',
+    );
+    const documentationItem = contributions.getByRole('listitem').filter({
+      has: page.getByRole('link', { name: /Make the docs clearer/ }),
+    });
+    await expect(documentationItem.getByRole('link')).toHaveCount(1);
+    await expect(documentationItem).not.toContainText(
+      'Website good first issues',
+    );
+    await expect(documentationItem).not.toContainText(
+      'Application good first issues',
+    );
+    await website.focus();
+    await page.keyboard.press('Tab');
+    await expect(application).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(documentation).toBeFocused();
+
+    for (const [link, path] of [
+      [website, '/OpenDataEnsemble/website/issues'],
+      [application, '/OpenDataEnsemble/ode/issues'],
+    ] as const) {
+      const href = (await link.getAttribute('href'))!;
+      const destination = new URL(href);
+      expect(destination.origin).toBe('https://github.com');
+      expect(destination.pathname).toBe(path);
+      expect(destination.searchParams.get('q')).toBe(
+        'is:issue is:open label:"good first issue"',
+      );
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noreferrer');
+      await link.scrollIntoViewIfNeeded();
+      const bounds = await link.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      await link.focus();
+      const popupPromise = page.waitForEvent('popup');
+      await link.press('Enter');
+      const popup = await popupPromise;
+      await expect(popup).toHaveURL(href);
+      await popup.close();
+    }
+  });
+}
 
 test('contact form fills a mailto for general or security', async ({
   page,
@@ -418,6 +713,7 @@ const pages = [
   { name: 'About', path: '/about', heading: /Open tools for data/ },
   { name: 'Community', path: '/community', heading: /Good things happen/ },
   { name: 'Contact', path: '/contact', heading: /How to\s*reach us\./ },
+  { name: 'Field stories', path: '/stories', heading: /Field\s*stories\./ },
 ];
 
 test('404 page offers helpful recovery links', async ({ page }) => {
@@ -499,6 +795,109 @@ test('top navigation and footer reach every page', async ({ page }) => {
     await expect(page).toHaveURL(at(path));
   }
 });
+
+for (const width of [1440, 390]) {
+  test(`field story is clearly illustrative and reachable by keyboard at ${width}px`, async ({
+    page,
+  }) => {
+    const basePath = (process.env.BASE_PATH ?? '').replace(/\/$/, '');
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto(`${basePath}/`);
+    const teaser = page.getByRole('region', {
+      name: 'Touch grass. Capture what you find.',
+    });
+    await expect(teaser).toContainText('Conservation · Illustrative scenario');
+    await expect(teaser).toContainText('A trail beyond the signal');
+    const illustration = teaser.locator('img');
+    await illustration.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() =>
+        illustration.evaluate(
+          (image: HTMLImageElement) => image.complete && image.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
+    await expect(illustration).toHaveAttribute('alt', '');
+    await page.evaluate(() => document.fonts.ready);
+    mkdirSync(screenshotDirectory, { recursive: true });
+    await teaser.screenshot({
+      path: `${screenshotDirectory}/field-story-teaser-${width}.png`,
+    });
+
+    const read = teaser.getByRole('link', { name: 'Read the field story' });
+    await expect(read).toHaveAttribute('href', `${basePath}/stories/`);
+    await read.focus();
+    await read.press('Enter');
+    await expect(page).toHaveURL(at(`${basePath}/stories`));
+    const story = page.getByRole('article', {
+      name: 'A trail beyond the signal',
+    });
+    await expect(story).toContainText('Conservation · Illustrative scenario');
+    await expect(story).toContainText(
+      'This is an illustrative workflow, not a report from an actual deployment.',
+    );
+    for (const heading of [
+      'Before heading out',
+      'Collect where the work happens',
+      'Reconnect when you can',
+    ]) {
+      await expect(story.getByRole('heading', { name: heading })).toBeVisible();
+    }
+    const offline = story.getByRole('link', {
+      name: 'Read the Working Offline guide',
+    });
+    const design = story.getByRole('link', {
+      name: 'Read the Form Design guide',
+    });
+    for (const [link, path] of [
+      [offline, '/using/working-offline'],
+      [design, '/guides/form-design'],
+    ] as const) {
+      await expect(link).toHaveAttribute('href', `${DOCS}${path}`);
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noreferrer');
+    }
+    await offline.focus();
+    await page.keyboard.press('Tab');
+    await expect(design).toBeFocused();
+    await page.evaluate(() => document.fonts.ready);
+    await design.evaluate((link) => link.blur());
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.screenshot({
+      path: `${screenshotDirectory}/field-story-page-${width}.png`,
+      fullPage: true,
+    });
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`home fieldwork categories, workflow tabs and Kampala teaser remain available at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/');
+    const purpose = page.getByRole('region', {
+      name: 'Made for many kinds of fieldwork',
+    });
+    for (const category of [
+      'Conservation',
+      'Public health',
+      'Communities',
+      'Research',
+    ]) {
+      await expect(purpose).toContainText(category);
+    }
+    for (const tab of [/Collect$/, /Synchronize$/, /Explore$/]) {
+      await page.getByRole('tab', { name: tab }).click();
+      await expect(page.getByRole('tab', { name: tab })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    }
+    await page.getByRole('link', { name: 'See how the day went' }).click();
+    await expect(page).toHaveURL(at('/community/kampala-2026'));
+  });
+}
 
 test('community page links to the Kampala 2026 event story', async ({
   page,
@@ -707,6 +1106,97 @@ test('mobile navigation is usable', async ({ page }) => {
   });
 });
 
+test('mobile navigation supports keyboard opening and dismissal', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+
+  const toggle = page.locator('#menu-toggle');
+  const navigation = page.locator('#main-navigation');
+  const community = navigation.getByRole('link', {
+    name: 'Community',
+    exact: true,
+  });
+
+  async function expectMenu(open: boolean) {
+    await expect(toggle).toHaveAttribute('aria-expanded', String(open));
+    await expect(toggle).toHaveAccessibleName(
+      open ? 'Close menu' : 'Open menu',
+    );
+
+    if (open) {
+      await expect(navigation).toBeVisible();
+    } else {
+      await expect(navigation).toBeHidden();
+    }
+  }
+
+  async function tabToToggle() {
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      await page.keyboard.press('Tab');
+
+      if (
+        await toggle.evaluate((element) => document.activeElement === element)
+      ) {
+        break;
+      }
+    }
+
+    await expect(toggle).toBeFocused();
+  }
+
+  await expectMenu(false);
+  await expect(toggle).toHaveAttribute('aria-controls', 'main-navigation');
+
+  // Open with the keyboard and move directly to the first menu link.
+  await tabToToggle();
+  await page.keyboard.press('Enter');
+  await expectMenu(true);
+  await expect(community).toBeFocused();
+
+  // Tab continues through the visible menu links.
+  await page.keyboard.press('Tab');
+  await expect(
+    navigation.getByRole('link', { name: 'Overview', exact: true }),
+  ).toBeFocused();
+
+  // Escape from a link dismisses the menu and restores focus.
+  await page.keyboard.press('Escape');
+  await expectMenu(false);
+  await expect(toggle).toBeFocused();
+
+  // Space also opens the native button.
+  await page.keyboard.press('Space');
+  await expectMenu(true);
+  await expect(community).toBeFocused();
+
+  // Escape must work while focus is on the toggle itself.
+  await tabToToggle();
+  await page.keyboard.press('Escape');
+  await expectMenu(false);
+  await expect(toggle).toBeFocused();
+
+  // Following an internal link retains normal navigation behaviour.
+  await page.keyboard.press('Enter');
+  await expectMenu(true);
+  await expect(community).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(at('/community'));
+  await expectMenu(false);
+
+  // Desktop navigation remains available without the mobile toggle.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(navigation).toBeVisible();
+  await expect(toggle).toBeHidden();
+
+  await community.focus();
+  await page.keyboard.press('Escape');
+  await expect(community).toBeFocused();
+  await expect(navigation).toBeVisible();
+});
+
 test('layouts do not overflow at phone, tablet, or desktop widths', async ({
   page,
 }) => {
@@ -755,6 +1245,7 @@ test('robots and sitemap expose the public site routes', async ({
     `${PUBLIC_SITE_URL}/about/`,
     `${PUBLIC_SITE_URL}/community/`,
     `${PUBLIC_SITE_URL}/community/kampala-2026/`,
+    `${PUBLIC_SITE_URL}/stories/`,
     `${PUBLIC_SITE_URL}/contact/`,
   ];
 
@@ -765,6 +1256,12 @@ test('robots and sitemap expose the public site routes', async ({
 });
 
 const socialPreviewPages = [
+  {
+    path: '/stories/',
+    title: 'Field stories',
+    description:
+      'An illustrative conservation story showing how Formulus and Synkronus support offline field data collection.',
+  },
   {
     path: '/',
     title: 'ODE · Open Data Ensemble',
@@ -1421,3 +1918,143 @@ test('old documentation links forward to the docs subdomain', async ({
     await expect(page).toHaveURL(target);
   }
 });
+
+const releaseApi =
+  'https://api.github.com/repos/OpenDataEnsemble/ode/releases/latest';
+const microsoftInstaller =
+  'https://get.microsoft.com/installer/download/9NJW9HTGLJHX?referrer=appbadge';
+
+test('Desktop downloads use official Windows and notarized Mac installers', async ({
+  page,
+}) => {
+  const name = 'ode-desktop-darwin-universal-1.5.0-notarized.dmg';
+  const macUrl = `https://github.com/OpenDataEnsemble/ode/releases/download/v1.5.0/${name}`;
+  await page.route(releaseApi, (route) =>
+    route.fulfill({
+      json: {
+        tag_name: 'v1.5.0',
+        draft: false,
+        prerelease: false,
+        assets: [{ name, browser_download_url: macUrl }],
+      },
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
+  await page.goto('/#desktop-downloads');
+  const section = page.getByRole('region', { name: 'Download ODE Desktop' });
+  await expect(
+    section.getByRole('link', { name: 'Download for Windows' }),
+  ).toHaveAttribute('href', microsoftInstaller);
+  await expect(
+    section.getByRole('link', { name: 'Download for Mac' }),
+  ).toHaveAttribute('href', macUrl);
+});
+
+test('an ad-hoc Mac DMG is never promoted as a trusted download', async ({
+  page,
+}) => {
+  const name = 'ode-desktop-darwin-universal-1.5.0.dmg';
+  await page.route(releaseApi, (route) =>
+    route.fulfill({
+      json: {
+        tag_name: 'v1.5.0',
+        assets: [
+          {
+            name,
+            browser_download_url: `https://github.com/OpenDataEnsemble/ode/releases/download/v1.5.0/${name}`,
+          },
+        ],
+      },
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Download ODE Desktop' });
+  await expect(section.getByRole('status')).toContainText(
+    'not available for the latest stable release yet',
+  );
+  await expect(
+    section.getByRole('link', { name: 'Download for Mac' }),
+  ).toHaveCount(0);
+  await expect(
+    section.getByRole('link', { name: 'Download for Windows' }),
+  ).toHaveAttribute('href', microsoftInstaller);
+});
+
+test('Windows remains downloadable when the release API fails', async ({
+  page,
+}) => {
+  await page.route(releaseApi, (route) =>
+    route.fulfill({
+      status: 403,
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Download ODE Desktop' });
+  await expect(section.getByRole('status')).toContainText(
+    'Unable to check the Mac download.',
+  );
+  await expect(
+    section.getByRole('link', { name: 'Download for Windows' }),
+  ).toHaveAttribute('href', microsoftInstaller);
+});
+
+for (const width of [390, 1440]) {
+  test(`documentation volunteers can open beginner tasks by keyboard at ${width}px`, async ({
+    page,
+    context,
+  }) => {
+    // Verify the destination still works when GitHub returns no matching tasks.
+    await context.route(
+      'https://github.com/OpenDataEnsemble/ode/issues?*',
+      (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: '<h1>No matching issues</h1>',
+        }),
+    );
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/community#get-involved');
+    const contributions = page.getByRole('region', {
+      name: /More than one way/,
+    });
+    const documentation = contributions.getByRole('link', {
+      name: /Documentation good first issues/,
+    });
+    await expect(documentation).toContainText('Make the docs clearer');
+    await expect(documentation).toContainText(
+      'If none fits, suggest an improvement in a new issue.',
+    );
+    const href = (await documentation.getAttribute('href'))!;
+    const destination = new URL(href);
+    expect(destination.origin).toBe('https://github.com');
+    expect(destination.pathname).toBe('/OpenDataEnsemble/ode/issues');
+    expect(destination.searchParams.get('q')).toBe(
+      'is:issue is:open label:documentation label:"good first issue"',
+    );
+    await expect(documentation).toHaveAttribute('target', '_blank');
+    await expect(documentation).toHaveAttribute('rel', 'noreferrer');
+    const website = contributions.locator(
+      `a[href^="${GITHUB_WEBSITE_ISSUES}"]`,
+    );
+    await expect(website).toHaveCount(1);
+    await expect(website).not.toHaveAttribute('href', href);
+    await documentation.focus();
+    await page.keyboard.press('Tab');
+    await expect(
+      contributions.getByRole('link', { name: /Report an issue/ }),
+    ).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(documentation).toBeFocused();
+    const popupPromise = page.waitForEvent('popup');
+    await documentation.press('Enter');
+    const popup = await popupPromise;
+    await expect(popup).toHaveURL(href);
+    await expect(
+      popup.getByRole('heading', { name: 'No matching issues' }),
+    ).toBeVisible();
+    await popup.close();
+    await expect(documentation).toBeVisible();
+  });
+}

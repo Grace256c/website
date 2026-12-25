@@ -69,8 +69,9 @@ export default function ContactPage() {
         image="/brand/bird.png"
       >
         <p className="page-lead">
-          Questions belong on the forum. Bugs and patches go on GitHub. Write to
-          us below for a general inquiry or a private security report.
+          Questions belong on the forum. Report website and application bugs in
+          their respective GitHub repositories. Write to us below for a general
+          inquiry or a private security report.
         </p>
         <p className="page-text">
           Search existing issues before opening a new one.

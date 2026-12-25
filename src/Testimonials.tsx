@@ -307,6 +307,7 @@ interface TestimonialFormProps {
 
 function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const pendingErrorFocusRef = useRef<string | null>(null);
 
   const closeDialog = () => dialogRef.current?.close();
   const [formData, setFormData] = useState({
@@ -317,12 +318,38 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
     quote: '',
   });
   const [photoPreview, setPhotoPreview] = useState<string>('');
+  const [isPhotoLoading, setIsPhotoLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const validateEmail = (email: string) => {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const getFieldError = (name: string, value: string) => {
+    if (name === 'name' && !value.trim()) return 'Name is required';
+    if (name === 'email') {
+      if (!value.trim()) return 'Email is required';
+      const emailInput =
+        dialogRef.current?.querySelector<HTMLInputElement>('#email');
+
+      if (
+        emailInput?.validity.typeMismatch ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+      )
+        return 'Invalid email format';
+    }
+    if (name === 'quote') {
+      if (!value.trim()) return 'Quote is required';
+      if (value.length > 500) return 'Quote must be 500 characters or less';
+    }
+    return '';
   };
+
+  useEffect(() => {
+    if (!pendingErrorFocusRef.current) return;
+    // Wait for the error descriptions to render before moving focus.
+    dialogRef.current
+      ?.querySelector<HTMLElement>(`#${pendingErrorFocusRef.current}`)
+      ?.focus();
+    pendingErrorFocusRef.current = null;
+  }, [errors]);
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.currentTarget;
@@ -331,6 +358,8 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
     if (!file) return;
 
     setPhotoPreview('');
+    setIsPhotoLoading(false);
+
     if (!allowedTypes.includes(file.type)) {
       input.value = '';
       setErrors((prev) => ({
@@ -350,28 +379,55 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
       return;
     }
 
+    setIsPhotoLoading(true);
+
     const reader = new FileReader();
     reader.onload = () => {
       if (input.files?.[0] !== file) return;
       setPhotoPreview((reader.result as string) ?? '');
       setErrors((prev) => ({ ...prev, photo: '' }));
+      setIsPhotoLoading(false);
+    };
+    reader.onerror = () => {
+      if (input.files?.[0] !== file) return;
+      input.value = '';
+      setIsPhotoLoading(false);
+      setErrors((prev) => ({
+        ...prev,
+        photo: 'Unable to read the selected photo',
+      }));
     };
     reader.readAsDataURL(file);
   };
 
+  const handleRemovePhoto = () => {
+    const input = dialogRef.current?.querySelector<HTMLInputElement>('#photo');
+
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+
+    setPhotoPreview('');
+    setIsPhotoLoading(false);
+    setErrors((prev) => ({ ...prev, photo: '' }));
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || isPhotoLoading) return;
+
     const newErrors: Record<string, string> = {};
 
-    if (!formData.name.trim()) newErrors.name = 'Name is required';
-    if (!formData.email.trim()) newErrors.email = 'Email is required';
-    else if (!validateEmail(formData.email))
-      newErrors.email = 'Invalid email format';
-    if (!formData.quote.trim()) newErrors.quote = 'Quote is required';
-    if (formData.quote.length > 500)
-      newErrors.quote = 'Quote must be 500 characters or less';
+    if (errors.photo) newErrors.photo = errors.photo;
+
+    for (const name of ['name', 'email', 'quote'] as const) {
+      const error = getFieldError(name, formData[name]);
+      if (error) newErrors[name] = error;
+    }
 
     if (Object.keys(newErrors).length > 0) {
+      pendingErrorFocusRef.current = Object.keys(newErrors)[0];
       setErrors(newErrors);
       return;
     }
@@ -399,7 +455,10 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value ?? '' }));
     if (errors[name]) {
-      setErrors((prev) => ({ ...prev, [name]: '' }));
+      setErrors((prev) => ({
+        ...prev,
+        [name]: getFieldError(name, value ?? ''),
+      }));
     }
   };
 
@@ -482,6 +541,7 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
         id="testimonial-form"
         className="testimonial-form"
         onSubmit={handleSubmit}
+        noValidate
       >
         <p className="page-text">
           Your entry stays in this browser. It is not sent to ODE or published.
@@ -510,9 +570,31 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
               accept="image/png, image/jpeg"
               onChange={handlePhotoUpload}
               className="photo-upload-input"
+              aria-invalid={Boolean(errors.photo)}
+              aria-describedby={
+                errors.photo ? 'testimonial-photo-error' : undefined
+              }
             />
           </div>
-          {errors.photo && <span className="error-text">{errors.photo}</span>}
+          {errors.photo && (
+            <span
+              id="testimonial-photo-error"
+              className="error-text"
+              role="alert"
+            >
+              {errors.photo}
+            </span>
+          )}
+          {(photoPreview || errors.photo || isPhotoLoading) && (
+            <button
+              type="button"
+              className="button button-outline photo-remove-button"
+              onClick={handleRemovePhoto}
+              disabled={isSubmitting}
+            >
+              Remove photo
+            </button>
+          )}
         </div>
 
         <div className="form-row">
@@ -527,9 +609,21 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
               value={formData.name ?? ''}
               onChange={handleChange}
               className={errors.name ? 'error' : ''}
+              aria-invalid={Boolean(errors.name)}
+              aria-describedby={
+                errors.name ? 'testimonial-name-error' : undefined
+              }
               placeholder="Your full name"
             />
-            {errors.name && <span className="error-text">{errors.name}</span>}
+            {errors.name && (
+              <span
+                id="testimonial-name-error"
+                className="error-text"
+                role="alert"
+              >
+                {errors.name}
+              </span>
+            )}
           </div>
 
           <div className="form-group">
@@ -543,9 +637,21 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
               value={formData.email ?? ''}
               onChange={handleChange}
               className={errors.email ? 'error' : ''}
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={
+                errors.email ? 'testimonial-email-error' : undefined
+              }
               placeholder="you@example.com"
             />
-            {errors.email && <span className="error-text">{errors.email}</span>}
+            {errors.email && (
+              <span
+                id="testimonial-email-error"
+                className="error-text"
+                role="alert"
+              >
+                {errors.email}
+              </span>
+            )}
           </div>
         </div>
 
@@ -589,8 +695,20 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
             rows={4}
             placeholder="Tell us about your experience with ODE..."
             className={errors.quote ? 'error' : ''}
+            aria-invalid={Boolean(errors.quote)}
+            aria-describedby={
+              errors.quote ? 'testimonial-quote-error' : undefined
+            }
           />
-          {errors.quote && <span className="error-text">{errors.quote}</span>}
+          {errors.quote && (
+            <span
+              id="testimonial-quote-error"
+              className="error-text"
+              role="alert"
+            >
+              {errors.quote}
+            </span>
+          )}
         </div>
       </form>
 
@@ -607,7 +725,7 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
           type="submit"
           form="testimonial-form"
           className="button button-lime"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isPhotoLoading}
         >
           {isSubmitting ? 'Submitting...' : 'Submit Testimonial'}{' '}
           <Icon name="check" size="var(--icon-size-site-18)" />

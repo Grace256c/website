@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import {
+  DOCS,
   FORUM,
   GITHUB_CONTRIBUTING,
   GITHUB_ISSUES,
@@ -712,6 +713,7 @@ const pages = [
   { name: 'About', path: '/about', heading: /Open tools for data/ },
   { name: 'Community', path: '/community', heading: /Good things happen/ },
   { name: 'Contact', path: '/contact', heading: /How to\s*reach us\./ },
+  { name: 'Field stories', path: '/stories', heading: /Field\s*stories\./ },
 ];
 
 test('404 page offers helpful recovery links', async ({ page }) => {
@@ -793,6 +795,109 @@ test('top navigation and footer reach every page', async ({ page }) => {
     await expect(page).toHaveURL(at(path));
   }
 });
+
+for (const width of [1440, 390]) {
+  test(`field story is clearly illustrative and reachable by keyboard at ${width}px`, async ({
+    page,
+  }) => {
+    const basePath = (process.env.BASE_PATH ?? '').replace(/\/$/, '');
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto(`${basePath}/`);
+    const teaser = page.getByRole('region', {
+      name: 'Touch grass. Capture what you find.',
+    });
+    await expect(teaser).toContainText('Conservation · Illustrative scenario');
+    await expect(teaser).toContainText('A trail beyond the signal');
+    const illustration = teaser.locator('img');
+    await illustration.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() =>
+        illustration.evaluate(
+          (image: HTMLImageElement) => image.complete && image.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
+    await expect(illustration).toHaveAttribute('alt', '');
+    await page.evaluate(() => document.fonts.ready);
+    mkdirSync(screenshotDirectory, { recursive: true });
+    await teaser.screenshot({
+      path: `${screenshotDirectory}/field-story-teaser-${width}.png`,
+    });
+
+    const read = teaser.getByRole('link', { name: 'Read the field story' });
+    await expect(read).toHaveAttribute('href', `${basePath}/stories/`);
+    await read.focus();
+    await read.press('Enter');
+    await expect(page).toHaveURL(at(`${basePath}/stories`));
+    const story = page.getByRole('article', {
+      name: 'A trail beyond the signal',
+    });
+    await expect(story).toContainText('Conservation · Illustrative scenario');
+    await expect(story).toContainText(
+      'This is an illustrative workflow, not a report from an actual deployment.',
+    );
+    for (const heading of [
+      'Before heading out',
+      'Collect where the work happens',
+      'Reconnect when you can',
+    ]) {
+      await expect(story.getByRole('heading', { name: heading })).toBeVisible();
+    }
+    const offline = story.getByRole('link', {
+      name: 'Read the Working Offline guide',
+    });
+    const design = story.getByRole('link', {
+      name: 'Read the Form Design guide',
+    });
+    for (const [link, path] of [
+      [offline, '/using/working-offline'],
+      [design, '/guides/form-design'],
+    ] as const) {
+      await expect(link).toHaveAttribute('href', `${DOCS}${path}`);
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noreferrer');
+    }
+    await offline.focus();
+    await page.keyboard.press('Tab');
+    await expect(design).toBeFocused();
+    await page.evaluate(() => document.fonts.ready);
+    await design.evaluate((link) => link.blur());
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.screenshot({
+      path: `${screenshotDirectory}/field-story-page-${width}.png`,
+      fullPage: true,
+    });
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`home fieldwork categories, workflow tabs and Kampala teaser remain available at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/');
+    const purpose = page.getByRole('region', {
+      name: 'Made for many kinds of fieldwork',
+    });
+    for (const category of [
+      'Conservation',
+      'Public health',
+      'Communities',
+      'Research',
+    ]) {
+      await expect(purpose).toContainText(category);
+    }
+    for (const tab of [/Collect$/, /Synchronize$/, /Explore$/]) {
+      await page.getByRole('tab', { name: tab }).click();
+      await expect(page.getByRole('tab', { name: tab })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    }
+    await page.getByRole('link', { name: 'See how the day went' }).click();
+    await expect(page).toHaveURL(at('/community/kampala-2026'));
+  });
+}
 
 test('community page links to the Kampala 2026 event story', async ({
   page,
@@ -1140,6 +1245,7 @@ test('robots and sitemap expose the public site routes', async ({
     `${PUBLIC_SITE_URL}/about/`,
     `${PUBLIC_SITE_URL}/community/`,
     `${PUBLIC_SITE_URL}/community/kampala-2026/`,
+    `${PUBLIC_SITE_URL}/stories/`,
     `${PUBLIC_SITE_URL}/contact/`,
   ];
 
@@ -1150,6 +1256,12 @@ test('robots and sitemap expose the public site routes', async ({
 });
 
 const socialPreviewPages = [
+  {
+    path: '/stories/',
+    title: 'Field stories',
+    description:
+      'An illustrative conservation story showing how Formulus and Synkronus support offline field data collection.',
+  },
   {
     path: '/',
     title: 'ODE · Open Data Ensemble',

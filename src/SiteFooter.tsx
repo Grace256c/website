@@ -26,6 +26,7 @@ export default function SiteFooter() {
             <div>
               <h3>EXPLORE</h3>
               <Link href="/about">About</Link>
+              <Link href="/stories">Field stories</Link>
               <Link href="/contact">Contact</Link>
             </div>
             <div>

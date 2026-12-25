@@ -12,7 +12,6 @@ import { Icon } from '../../src/Icons';
 import LinkList from '../../src/LinkList';
 import PhotoWall from '../../src/PhotoWall';
 import {
-  DOCS,
   FORUM,
   GITHUB,
   GITHUB_CONTRIBUTING,
@@ -51,9 +50,9 @@ const waysToHelp = [
     label: 'DOCUMENTATION',
     title: 'Make the docs clearer',
     description:
-      'If a section is confusing or out of date, improve it. The docs always need polish.',
-    href: DOCS,
-    cta: 'Open the docs',
+      'Start with a beginner documentation task. If none fits, suggest an improvement in a new issue.',
+    href: `${GITHUB_ISSUES}?q=is%3Aissue+is%3Aopen+label%3Adocumentation+label%3A%22good+first+issue%22`,
+    cta: 'Documentation good first issues',
   },
   {
     label: 'TESTING',

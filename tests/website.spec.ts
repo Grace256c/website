@@ -1695,3 +1695,62 @@ test('Windows remains downloadable when the release API fails', async ({
     section.getByRole('link', { name: 'Download for Windows' }),
   ).toHaveAttribute('href', microsoftInstaller);
 });
+
+for (const width of [390, 1440]) {
+  test(`documentation volunteers can open beginner tasks by keyboard at ${width}px`, async ({
+    page,
+    context,
+  }) => {
+    // Verify the destination still works when GitHub returns no matching tasks.
+    await context.route(
+      'https://github.com/OpenDataEnsemble/ode/issues?*',
+      (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: '<h1>No matching issues</h1>',
+        }),
+    );
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/community#get-involved');
+    const contributions = page.getByRole('region', {
+      name: /More than one way/,
+    });
+    const documentation = contributions.getByRole('link', {
+      name: /Documentation good first issues/,
+    });
+    await expect(documentation).toContainText('Make the docs clearer');
+    await expect(documentation).toContainText(
+      'If none fits, suggest an improvement in a new issue.',
+    );
+    const href = (await documentation.getAttribute('href'))!;
+    const destination = new URL(href);
+    expect(destination.origin).toBe('https://github.com');
+    expect(destination.pathname).toBe('/OpenDataEnsemble/ode/issues');
+    expect(destination.searchParams.get('q')).toBe(
+      'is:issue is:open label:documentation label:"good first issue"',
+    );
+    await expect(documentation).toHaveAttribute('target', '_blank');
+    await expect(documentation).toHaveAttribute('rel', 'noreferrer');
+    const website = contributions.locator(
+      `a[href^="${GITHUB_WEBSITE_ISSUES}"]`,
+    );
+    await expect(website).toHaveCount(1);
+    await expect(website).not.toHaveAttribute('href', href);
+    await documentation.focus();
+    await page.keyboard.press('Tab');
+    await expect(
+      contributions.getByRole('link', { name: /Report an issue/ }),
+    ).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(documentation).toBeFocused();
+    const popupPromise = page.waitForEvent('popup');
+    await documentation.press('Enter');
+    const popup = await popupPromise;
+    await expect(popup).toHaveURL(href);
+    await expect(
+      popup.getByRole('heading', { name: 'No matching issues' }),
+    ).toBeVisible();
+    await popup.close();
+    await expect(documentation).toBeVisible();
+  });
+}

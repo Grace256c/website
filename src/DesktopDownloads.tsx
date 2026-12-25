@@ -45,8 +45,8 @@ export default function DesktopDownloads() {
         <div className="home-card">
           <h3>Windows</h3>
           <p>
-            For x64 and ARM64 PCs. The official web installer installs the
-            Store version and supports automatic updates.
+            For x64 and ARM64 PCs. The official web installer installs the Store
+            version and supports automatic updates.
           </p>
           <a className="button button-dark" href={WINDOWS_DESKTOP_INSTALLER}>
             Download for Windows

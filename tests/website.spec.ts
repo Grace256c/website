@@ -102,6 +102,65 @@ test('loads the landing page without browser errors', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+for (const width of [375, 1440]) {
+  test(`footer documentation sections remain accessible at ${width}px`, async ({
+    page,
+    context,
+  }) => {
+    // Live section headings are verified separately; CI only exercises navigation.
+    await context.route('https://docs.opendataensemble.org/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<title>Documentation test destination</title>',
+      }),
+    );
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/');
+    const footer = page.getByRole('contentinfo');
+    const column = footer
+      .getByRole('heading', { name: 'DOCS', exact: true })
+      .locator('..');
+    const destinations = [
+      ['Overview', 'https://docs.opendataensemble.org/docs'],
+      ['Tutorials', 'https://docs.opendataensemble.org/docs/tutorials'],
+      ['How-to guides', 'https://docs.opendataensemble.org/docs/how-to'],
+      ['Reference', 'https://docs.opendataensemble.org/docs/reference'],
+      ['Explanation', 'https://docs.opendataensemble.org/docs/explanation'],
+      ['Downloads', 'https://docs.opendataensemble.org/downloads'],
+    ] as const;
+    await expect(column.getByRole('link')).toHaveText(
+      destinations.map(([label]) => label),
+    );
+    await column.getByRole('link', { name: 'Overview', exact: true }).focus();
+    for (const [index, [label, href]] of destinations.entries()) {
+      const link = column.getByRole('link', { name: label, exact: true });
+      await expect(link).toBeFocused();
+      await expect(link).toHaveAttribute('href', href);
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noreferrer');
+      const bounds = await link.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      if (index < destinations.length - 1) await page.keyboard.press('Tab');
+    }
+    await page.evaluate(() => document.fonts.ready);
+    mkdirSync(screenshotDirectory, { recursive: true });
+    await footer.screenshot({
+      path: `${screenshotDirectory}/docs-footer-${width}.png`,
+    });
+    for (const [label, href] of destinations) {
+      const link = column.getByRole('link', { name: label, exact: true });
+      await link.focus();
+      const popupPromise = page.waitForEvent('popup');
+      await link.press('Enter');
+      const popup = await popupPromise;
+      await expect(popup).toHaveURL(href);
+      await popup.close();
+    }
+  });
+}
+
 test('product tabs work with pointer and keyboard', async ({ page }) => {
   await page.goto('/#platform');
 
@@ -318,21 +377,24 @@ test('header, footer, and product links match the docs site', async ({
     'href',
     `${origin}/docs`,
   );
-  await expect(
-    footer.getByRole('link', { name: 'Getting started' }),
-  ).toHaveAttribute('href', `${origin}/docs/getting-started`);
+  await expect(footer.getByRole('link', { name: 'Tutorials' })).toHaveAttribute(
+    'href',
+    `${origin}/docs/tutorials`,
+  );
   await expect(footer.getByRole('link', { name: 'Downloads' })).toHaveAttribute(
     'href',
     `${origin}/downloads`,
   );
-  await expect(footer.getByRole('link', { name: 'Using ODE' })).toHaveAttribute(
-    'href',
-    `${origin}/docs/using`,
-  );
+  await expect(
+    footer.getByRole('link', { name: 'How-to guides' }),
+  ).toHaveAttribute('href', `${origin}/docs/how-to`);
   await expect(footer.getByRole('link', { name: 'Reference' })).toHaveAttribute(
     'href',
     `${origin}/docs/reference`,
   );
+  await expect(
+    footer.getByRole('link', { name: 'Explanation' }),
+  ).toHaveAttribute('href', `${origin}/docs/explanation`);
   await expect(footer.getByRole('link', { name: 'Forum' })).toHaveAttribute(
     'href',
     'https://forum.opendataensemble.org',

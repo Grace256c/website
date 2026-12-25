@@ -1751,7 +1751,7 @@ test('testimonial form clears photo errors after selecting a valid JPEG', async 
     'Only PNG and JPG images are allowed',
   );
   const name = dialog.getByLabel('Name', { exact: false });
-  await expect(name).toBeFocused();
+  await expect(input).toBeFocused();
 
   // Generate a small valid JPEG
   const jpeg = await page.evaluate(() => {
@@ -1775,7 +1775,7 @@ test('testimonial form clears photo errors after selecting a valid JPEG', async 
   await expect(input).not.toHaveAttribute('aria-describedby', /.+/);
   await expect(input).toHaveAccessibleDescription('');
   await expect(name).toHaveAccessibleDescription('Name is required');
-  await expect(name).toBeFocused();
+  await expect(input).toBeFocused();
 
   // Verify that the JPEG preview appears
   await expect(
@@ -2056,5 +2056,178 @@ for (const width of [390, 1440]) {
     ).toBeVisible();
     await popup.close();
     await expect(documentation).toBeVisible();
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`testimonial rejects malformed email addresses at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Share Your Experience' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Share Your Experience' });
+    const email = dialog.getByLabel('Email');
+    const submit = dialog.getByRole('button', { name: 'Submit Testimonial' });
+
+    await dialog.getByLabel('Name', { exact: false }).fill('Test contributor');
+    await dialog.getByLabel('Your Experience').fill('Test-only submission.');
+
+    for (const address of [
+      'user@-example.com',
+      'user@example-.com',
+      'user@example..com',
+      'invalid-email',
+    ]) {
+      await email.fill(address);
+      await submit.click();
+
+      await expect(dialog).toBeVisible();
+      await expect(email).toBeFocused();
+      await expect(email).toHaveAttribute('aria-invalid', 'true');
+      await expect(email).toHaveAccessibleDescription('Invalid email format');
+      await expect(page.locator('.testimonial-card')).toHaveCount(0);
+    }
+
+    await email.fill('user@example.org');
+    await expect(email).toHaveAttribute('aria-invalid', 'false');
+    await expect(email).toHaveAccessibleDescription('');
+
+    await submit.click();
+    await expect(dialog).not.toBeVisible();
+  });
+
+  test(`testimonial invalid photo blocks submission and can be removed at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Share Your Experience' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Share Your Experience' });
+    const input = dialog.locator('input[type="file"]');
+    const upload = dialog.locator('.photo-upload-label');
+    const submit = dialog.getByRole('button', { name: 'Submit Testimonial' });
+    const name = dialog.getByLabel('Name', { exact: false });
+
+    await expect(
+      dialog.getByRole('button', { name: 'Close form' }),
+    ).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(input).toBeFocused();
+    await expect(upload).toHaveCSS('outline-style', 'solid');
+
+    await input.setInputFiles({
+      name: 'invalid.gif',
+      mimeType: 'image/gif',
+      buffer: Buffer.from(
+        'R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
+        'base64',
+      ),
+    });
+
+    // The photo precedes the other invalid fields in form order.
+    await submit.click();
+    await expect(input).toBeFocused();
+    await expect(name).toHaveAccessibleDescription('Name is required');
+
+    await name.fill('Test contributor');
+    await dialog.getByLabel('Email').fill('user@example.org');
+    await dialog.getByLabel('Your Experience').fill('Test-only submission.');
+
+    // An invalid optional photo must still block submission.
+    await submit.click();
+    await expect(dialog).toBeVisible();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveAccessibleDescription(
+      'Only PNG and JPG images are allowed',
+    );
+    await expect(page.locator('.testimonial-card')).toHaveCount(0);
+
+    // Explicit removal allows submission without a photo.
+    await page.keyboard.press('Tab');
+    const remove = dialog.getByRole('button', { name: 'Remove photo' });
+    await expect(remove).toBeFocused();
+    await remove.press('Enter');
+
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('');
+    await expect(input).toHaveAttribute('aria-invalid', 'false');
+    await expect(input).toHaveAccessibleDescription('');
+    await expect(remove).toHaveCount(0);
+
+    await submit.click();
+    await expect(dialog).not.toBeVisible();
+
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          JSON.parse(localStorage.getItem('ode-testimonials') || '[]'),
+        ),
+      )
+      .toMatchObject([
+        {
+          name: 'Test contributor',
+          avatarUrl: '/brand/avatar.png',
+        },
+      ]);
+  });
+
+  test(`testimonial invalid photo can be replaced before submission at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Share Your Experience' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Share Your Experience' });
+    const input = dialog.locator('input[type="file"]');
+    const submit = dialog.getByRole('button', { name: 'Submit Testimonial' });
+
+    await dialog.getByLabel('Name', { exact: false }).fill('Test contributor');
+    await dialog.getByLabel('Email').fill('user@example.org');
+    await dialog.getByLabel('Your Experience').fill('Test-only submission.');
+
+    await input.setInputFiles({
+      name: 'oversized.png',
+      mimeType: 'image/png',
+      buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
+    });
+
+    await submit.click();
+    await expect(dialog).toBeVisible();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveAccessibleDescription(
+      'File size must be 5MB or less',
+    );
+
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFOsAAAAASUVORK5CYII=',
+      'base64',
+    );
+
+    await input.setInputFiles({
+      name: 'avatar.png',
+      mimeType: 'image/png',
+      buffer: png,
+    });
+
+    await expect(
+      dialog.getByRole('img', { name: 'Profile preview' }),
+    ).toHaveAttribute('src', /^data:image\/png;base64,/);
+
+    await expect(input).toHaveAttribute('aria-invalid', 'false');
+    await expect(input).toHaveAccessibleDescription('');
+    await expect(submit).toBeEnabled();
+
+    await submit.click();
+    await expect(dialog).not.toBeVisible();
+
+    await expect(page.locator('.testimonial-avatar').first()).toHaveAttribute(
+      'src',
+      `data:image/png;base64,${png.toString('base64')}`,
+    );
   });
 }

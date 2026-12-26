@@ -1128,6 +1128,94 @@ test('community photo wall announces displayed and filtered counts', async ({
   await expectAnnouncement(total, total);
 });
 
+for (const width of [1440, 375]) {
+  test(`Kampala Community Voices video is accessible at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+
+    // Verify the integration without depending on external video playback.
+    await page.route('https://www.youtube-nocookie.com/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<html><body><button>Play video</button></body></html>',
+      }),
+    );
+
+    await page.goto('/community/kampala-2026');
+
+    const section = page.getByRole('region', {
+      name: /Hear from the community/,
+    });
+
+    await expect(section).toBeVisible();
+
+    const player = section.locator(
+      'iframe[title="ODE Community Days Kampala 2026 - Community Voices"]',
+    );
+
+    await expect(player).toHaveCount(1);
+    await expect(player).toBeVisible();
+    await expect(player).toHaveAttribute('loading', 'lazy');
+    await expect(player).toHaveAttribute('allowfullscreen', '');
+
+    const src = await player.getAttribute('src');
+    expect(src).not.toBeNull();
+
+    const videoUrl = new URL(src!);
+
+    expect(videoUrl.origin).toBe('https://www.youtube-nocookie.com');
+    expect(videoUrl.pathname).toBe('/embed/MUEUKIXG1KY');
+    expect(videoUrl.searchParams.get('autoplay')).toBe('0');
+
+    await player.scrollIntoViewIfNeeded();
+
+    const bounds = await player.boundingBox();
+    expect(bounds).not.toBeNull();
+
+    if (!bounds) {
+      throw new Error('Video player has no visible bounds');
+    }
+
+    expect(bounds.width).toBeGreaterThan(0);
+    expect(bounds.height).toBeGreaterThan(0);
+    expect(bounds.x).toBeGreaterThanOrEqual(-1);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
+    expect(bounds.width / bounds.height).toBeCloseTo(16 / 9, 1);
+
+    const fallback = section.getByRole('link', {
+      name: /Watch the Kampala 2026 video on YouTube/,
+    });
+
+    await expect(fallback).toBeVisible();
+    await expect(fallback).toHaveAttribute(
+      'href',
+      'https://www.youtube.com/watch?v=MUEUKIXG1KY',
+    );
+
+    await fallback.focus();
+    await expect(fallback).toBeFocused();
+
+    const playButton = player.contentFrame().getByRole('button', {
+      name: 'Play video',
+    });
+
+    await playButton.focus();
+    await expect(playButton).toBeFocused();
+
+    // Preserve the existing gallery and its photo-wall navigation.
+    const gallery = page.getByRole('region', { name: /Moments/ });
+
+    await expect(
+      gallery.getByRole('button', { name: /^Open photo/ }),
+    ).toHaveCount(11);
+
+    await expect(
+      gallery.getByRole('link', { name: /See all 55 photos/ }),
+    ).toHaveAttribute('href', '/community/#photo-wall');
+  });
+}
+
 test('event gallery photos open in the viewer', async ({ page }) => {
   await page.goto('/community/kampala-2026');
   const gallery = page.getByRole('region', { name: /Moments/ });

@@ -446,8 +446,16 @@ test('header, footer, and product links match the docs site', async ({
     page.getByRole('link', { name: /Ask on the forum/ }),
   ).toHaveAttribute('href', 'https://forum.opendataensemble.org');
   await expect(
-    page.getByRole('link', { name: /Open an issue/ }),
+    page.getByRole('link', {
+      name: 'Report an application or server issue',
+    }),
   ).toHaveAttribute('href', GITHUB_ISSUES);
+  await expect(
+    page.getByRole('link', { name: 'Report a website issue' }),
+  ).toHaveAttribute(
+    'href',
+    'https://github.com/OpenDataEnsemble/website/issues',
+  );
   await expect(
     page.getByRole('link', { name: /Help resources/ }),
   ).toHaveAttribute('href', `${origin}/docs/community/getting-help`);
@@ -551,6 +559,54 @@ for (const width of [320, 390, 1440]) {
       await expect(popup).toHaveURL(href);
       await popup.close();
     }
+  });
+}
+
+for (const width of [1440, 375]) {
+  test(`contact distinguishes website and application reporting at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/contact');
+
+    const website = page.getByRole('link', {
+      name: /Report a website issue/,
+    });
+    const application = page.getByRole('link', {
+      name: /Report an application or server issue/,
+    });
+
+    await expect(website).toBeVisible();
+    await expect(application).toBeVisible();
+
+    await expect(website).toHaveAttribute(
+      'href',
+      'https://github.com/OpenDataEnsemble/website/issues',
+    );
+    await expect(application).toHaveAttribute(
+      'href',
+      'https://github.com/OpenDataEnsemble/ode/issues',
+    );
+
+    await expect(
+      page.getByText(/a broken page or incorrect link/),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/a Formulus crash or a Synkronus sync error/),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Search existing issues before opening a new one.'),
+    ).toBeVisible();
+
+    await website.focus();
+    await expect(website).toBeFocused();
+    await application.focus();
+    await expect(application).toBeFocused();
+
+    await page.getByRole('radio', { name: 'Security' }).click();
+    await expect(
+      page.getByRole('link', { name: 'Email security' }),
+    ).toHaveAttribute('href', /^mailto:security@opendataensemble\.org/);
   });
 }
 

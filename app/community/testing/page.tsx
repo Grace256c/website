@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { createSocialMetadata } from '../../../src/socialMetadata';
 import { DOWNLOADS, GITHUB, GITHUB_ISSUES } from '../../../src/site';
 import { testingRound } from './round';
+import styles from './testing.module.css';
 
 const title = 'Community testing';
 const description =
@@ -26,7 +27,7 @@ export default function TestingPage() {
   ].filter(({ href }) => href);
 
   return (
-    <article className="container section-space page-section">
+    <article className={`container section-space ${styles.content}`}>
       <h1 className="page-title">{title}</h1>
       <p>
         <a href={DOWNLOADS}>Download stable releases</a>
